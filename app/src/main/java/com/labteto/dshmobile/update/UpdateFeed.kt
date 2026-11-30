@@ -49,7 +49,9 @@ data class UpdateFeed(
     val policy: DownloadHostPolicy,
 ) {
     companion object {
-        const val REPO = "sorsama/deepseek-harness-mobile"
+        // 本 fork 的安装包只发布在 qgx1992/deepseek-harness-mobile 的 Release 上，
+        // 指向它才能让应用内更新真正拿到 com.qgx1992.dshmobile 的包（上游 sorsama 的包是 com.labteto，会被包名校验拒绝）。
+        const val REPO = "qgx1992/deepseek-harness-mobile"
 
         val GitHub = UpdateFeed(
             latestReleaseUrl = "https://api.github.com/repos/$REPO/releases/latest",
