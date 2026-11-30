@@ -34,7 +34,10 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.labteto.dshmobile"
+        // Fork override: keep the original sorsama install identity so upgrades replace this
+        // fork's existing com.qgx1992.dshmobile install in place (same signing cert). The Kotlin
+        // namespace stays upstream's com.labteto.dshmobile; only the Android application id differs.
+        applicationId = "com.qgx1992.dshmobile"
         minSdk = 26
         targetSdk = 35
         versionCode = dshVersionCode
