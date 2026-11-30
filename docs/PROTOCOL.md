@@ -4,171 +4,40 @@ What DSH Mobile speaks, in one page. Authoritative shapes live in the harness
 repository — `packages/api/*/src/types.ts`,
 `packages/api/gateway/src/stream-protocol.ts`, `packages/llm/llm/src/assistant-stream.ts`
 and `packages/client/file-upload/src/*` — and this document records the
-subset the app implements, against harness **0.2.2-rc.3**, plus three surfaces taken from
-**0.2.1-rc.5** that the app treats as optional additions. New management and
+subset the app implements, against harness **0.2.2-rc.1**. New management and
 question surfaces are additive. Where 0.1.7 changed a shape the app still reads the
 0.1.6 one too; [0.12.0 contract additions](#0120-contract-additions-harness-017)
 lists both.
 
-## 0.2.2-rc.3 (batched projection deltas)
+## 0.18.0 contract changes (harness 0.2.2-rc.1)
 
-The baseline fixture is `protocol/38a6a5c.json`, transcribed from `dsh-v0.2.2-rc.3` (commit
-`38a6a5c965aa99ab525161efb7cc5cf1fe62fced`). The `session/control` projection deltas are one
-`projection` frame per committed event carrying a `changes` array of `{key, val}` entries
-(`SessionProjectionUpdate.changes`), where the older shape was a single `{key, value}` frame; the
-client reads the batch and still reads the legacy single-key frame. The session log format stays v4
-and the event vocabulary only gained members. rc.3 itself (a chat-import plugin plus a Windows
-updater fix) added no further wire change.
+Harness 0.2.2 keeps the 0.2.1-rc.2 baseline below for the shapes the app still reads, and changes
+these:
 
-## 0.20.0 contract changes (harness 0.2.2-rc.1)
-
-Read from the installed 0.2.2-rc.1 bundle (`@deepseek-ai/dsh-schedule`, generated
-`lib/typert.host.js`), not from a source checkout, so no commit is pinned for it.
-
-- `schedule/update` and `schedule/delete` are gone. `schedule/edit` takes
-  `{request:{id, action:"update"|"delete", patch?, expectedUpdatedAt?}}`: the update patch is
-  named (`title`, `prompt`, `timing`, `target`, `active`) rather than the whole observed record,
-  and `expectedUpdatedAt` carries the optimistic revision instead of `expected`. Its answer is a
-  union of the stored record, `{id, deleted:true}`, `{id, code:"schedule_not_found"}` and
-  `{id, code:"schedule_conflict"}`. A host without it answers `capability-unavailable`, which is
-  the app's cue to use the folded pair.
-- `schedule/list` is Host level: `{request:{active?, limit?, offset?}}` answers
-  `{items, shown, total, limit, offset}` and **takes no `sessionId`**. A per-Session listing is the
-  caller's own filter, not the host's. `schedule/history` takes `{request:{id, limit, before?}}`.
-- A stored task names its destination as `target` — `{kind:"session", sessionId}`,
-  `{kind:"new_once", sessionId, create}` or `{kind:"new", create}` — instead of a flat
-  `sessionId`, and carries `involvedSessionIds` plus an optional `updatedAt`. The app reads both
-  shapes and addresses a row by its destination Session.
-- `session/attachment` declares `{sessionId, attachment}` where `attachment` is the full
-  `ImageAttachmentRef` (`attachmentId`, `mediaType`, `bytes`, `width`, `height`, optional `name`
-  and `originalDimensions`); a bare `{sessionId, attachmentId}` is refused as
-  `gateway/arguments-invalid`. The app sends the reference and only retries the flat id when a host
-  answers exactly that error.
-- Session format is still v4, and the event vocabulary only gained types, so nothing else this
-  client speaks changed.
-
-## 0.19.0 contract additions (harness 0.2.1-rc.5)
-
-Three surfaces the desktop client (0.2.1-rc.5) serves and this app now speaks. They
-landed after the alpha.1 baseline this client pins, so **every one of them is optional**:
-a host that does not compose the service answers `gateway/definition-unavailable` (folded
-to `capability-unavailable`), and the app then draws no control rather than a dead one.
-`FeatureAvailability` records that answer per feature; `speech/catalog` doubles as its own
-probe because the catalog is the only method the composer needs before it can draw.
-
-```kotlin
-// core/.../wire/Harness021Api.kt
-speechCatalog()                                   // speech/catalog
-speechTranscribe(audioBase64, providerId?, lang)  // speech/transcribe, wrapped in `request`
-speechPrepare(providerId, downloadSource?)        // speech/prepare
-speechCancelPreparation(providerId)               // speech/cancelPreparation
-speechConfigure(providerId?, language?)           // speech/configure, wrapped in `patch`
-marketIndexes()                                   // pluginMarket/listIndexes
-marketSearch(url, query)                          // pluginMarket/search
-marketSetIndexes(urls)                            // pluginMarket/setIndexes
-```
-
-Argument names are load-bearing: the gateway matches `args` by **parameter name**, not by
-position, and `strictObject` schemas reject unknown keys. Two of these wrap their payload
-(`speech/transcribe` takes `{request}`, `speech/configure` takes `{patch}`) while
-`speech/cancelPreparation` and `speech/prepare` take a bare `providerId`. Both `prepare`
-and `cancelPreparation` answer with no value and are read as `JsonElement`.
-
-### `speech` — dictation
-
-One shot per take: the client records, encodes a WAV, sends it, and gets text back.
-There is no streaming transcription and **no session event** — a transcript is a draft,
-not history, so nothing about it reaches the conversation log.
-
-`speech/catalog()` answers:
-
-```
-{providers: [{id, name, location: "host-local"|"cloud", languages: [string],
-              setupEstimate?: {recommendedDiskBytes, expectedMemoryBytes,
-                               minimumMinutes, maximumMinutes},
-              downloadSources?: [string],
-              preparation: {phase, message?, step?, steps?, resource?,
-                            completedBytes?, totalBytes?, download?, startedAt?}}],
- selection: {providerId, language},
- maxAudioBytes, maxDurationSeconds}
-```
-
-`preparation.phase` decides what the client may do: `ready` and `standby` transcribe now;
-`unprepared` and `cancelled` need a `speech/prepare` (which may download a model first);
-`checking`, `loading`, `waking`, `downloading` and `cancelling` are busy; `failed` carries
-a message. `languages` includes `auto`.
-
-`speech/transcribe({audioBase64, providerId?, language?})` answers
-`{text, audioSeconds, inferenceSeconds}`. The host validates in this order, and the app
-mirrors the same limits client-side so a too-long take is refused before it is uploaded:
-
-1. `len(base64) > ceil(maxAudioBytes / 3) * 4` → `speech/invalid-audio`
-   `{reason: "encoding-or-size"}`. Defaults are 4 MiB and 120 s.
-2. The body must be **canonical** base64 (`decode(re-encode(x)) == x`) and within the byte
-   limit; otherwise `speech/transcription-failed`.
-3. The bytes must be a WAV whose duration fits `maxDurationSeconds`.
-4. Any failure from the recognizer is reported as `speech/transcription-failed` with the
-   underlying reason in `details.reason`.
-
-### `pluginMarket` — the plugin catalogue
-
-Read-only over a user-configured index; installation is not part of this namespace and
-still goes through `pluginManager/installBundle` with the `install.spec` the host
-prepared. `pluginMarket/listIndexes()` answers `[{url, title?, description?, error?}]`,
-where a source carrying `error` is listed but will never be fetched.
-
-`pluginMarket/search(url, {text?, category?, labels?, sort, offset, limit, refresh?,
-fetchedAt?})` — **`sort`, `offset` and `limit` are required**, and the query object is
-strict, so a client must omit absent keys rather than send `null`:
-
-- `sort` is a closed union: `{kind:"index"}`, `{kind:"relevance"}`,
-  `{kind:"published", direction:"asc"|"desc"}`, `{kind:"key", id, direction}`.
-- `offset` is a non-negative integer and `limit` an integer in 1..100, or
-  `plugin-market/invalid-query` with `{field, reason:"range"}`.
-- `refresh` re-reads the index document; `fetchedAt` continues paging over the snapshot a
-  previous page came from, which is what makes `nextOffset` meaningful across a cache
-  expiry.
-
-The answer is `{url, title, description?, metadata: {categories, labels, sortKeys},
-fetchedAt, entries, total, nextOffset}`. Each entry is the index's plugin — `name, title?,
-description?, icon?, author?, homepage?, repository?, metadata, versions` — plus two facts
-the host computes and the client must not re-derive:
-
-- `versions[].install`: `{spec, registry?}` ready to hand to `pluginManager/installBundle`,
-  and `versions[].compatibility`: `{compatible: true}` or
-  `{compatible: false, runtimeVersion, requirements, exempted}`.
-- `installation`: `{status, installedVersion?}` with status one of `not-installed`,
-  `installed`, `update-available`, `different-version`, `provided`. `provided` means the
-  running host ships the package itself and it cannot be installed; `different-version`
-  means what is installed is not what the index would pick.
-
-Titles, descriptions and category/label names are localized text: either a plain string
-or a map keyed by lower-case language id that **must** contain `en`.
-
-`pluginMarket/setIndexes(urls)` replaces the whole list. It refuses a non-http(s) URL, one
-carrying credentials or a fragment, and a duplicate (`plugin-market/invalid-index-url`),
-and answers `plugin-market/settings-unavailable` when the host has no market settings
-entry. Other codes: `plugin-market/{invalid-query, unknown-index, fetch-failed,
-invalid-index}`.
-
-### `agentTeam` — a lead session's team
-
-Pushed as a projection on the **lead's own session only**:
-
-| Key | Carries |
-|---|---|
-| `agentTeam` | `{members: [{id, name, role: "lead"\|"teammate", phase: "provisioning"\|"active"\|"failed", error?}], tasks: [{id, revision, subject, description, status: "pending"\|"in_progress"\|"completed"\|"deleted", blockedBy, writeScopes, ownerName?, ready, writeScopeWarnings}], failure?}` |
-
-`members[0]` is always the lead; a member's `id` is its session id, which is what a client
-opens to read that agent's conversation. The host filters `deleted` tasks out before
-projecting. `failure` is terminal: it appears when the team could not be brought up and
-the projection is not rewritten afterwards.
-
-The board is **compare-and-set on `revision`** and the lead's own `team_task_*` tools are
-its only writer, so this client renders it read-only. Offering assign/complete from a
-phone would either lose the race against the lead's next write or win it and hand the lead
-a revision it never asked for; the desktop client draws the same line.
-
+- `session/control` folds projections per committed event: one `projection` frame now carries
+  `{sessionId, seq, changes:[{key, val}]}` for every key that event touched, where through 0.2.1 a
+  frame named a single `key`/`value`. The app normalizes the old shape to a one-element `changes`
+  list. The control baseline is unchanged.
+- `session/attachment` takes the whole durable image reference: `{sessionId, attachment:
+  ImageAttachmentRef}`, verified by the host against its stored copy. The id-only request is kept as
+  a fallback for older hosts only when the host refuses the new form as invalid input.
+- `session/page`'s `throughSeq` is optional (omission selects the observed log end) and
+  `session/follow` gained `activate`; the app still pins `throughSeq` and sends `activate:true` so an
+  opened session is promoted as the web client's follow does. A subagent child is never promoted.
+- `schedule/update` and `schedule/delete` are gone. Both are one `schedule/edit` request:
+  `{id, action:"update"|"delete", patch?:{title?,prompt?,timing?,target?,active?},
+  expectedUpdatedAt?}`. A successful update answers the catalog entry, a delete `{id,deleted:true}`,
+  and a miss/conflict `{id,code}`; the conflict check compares `expectedUpdatedAt` rather than the
+  complete record. `schedule/list` is host-wide and paged (`{active?,limit?,offset?}` →
+  `{items,shown,total,limit,offset}`), `schedule/history` takes `{id,limit,before?}`, and
+  `schedule/catalog` entries carry `target:{kind,sessionId?,create?}`, `involvedSessionIds`,
+  `status:"active"|"paused"|"ended"` (0.2.1 sent `"inactive"`), `createdAt?`, `updatedAt?` and
+  `kind:"rrule"` (`{rrule}`) tasks. The app reads the delivery Session as `target.sessionId`, treats
+  non-active as inactive and displays an RRULE read-only.
+- The `ask_user_question` intent union is open: `{kind:"plan-review",approve}` gained
+  `{kind:"approval",approve,reject,always?,subject?,display?}` (the experimental CUA plugin). An
+  intent changes presentation only, so the app keeps an unknown kind as an `Other` value and renders
+  the question's own options rather than failing the batch; the answer encoding is unchanged.
 
 ## 0.17.0 contract changes (harness 0.2.1-rc.2)
 
@@ -271,6 +140,67 @@ A path no gateway claims answers **404**; the `Host`/`Origin` fence answers
 broken connection, so the client maps them to `capability-unavailable`,
 `forbidden` and `unauthenticated` and either hides the feature or asks the user
 to pair, rather than reporting a transport failure.
+
+### Models and API keys
+
+The Models screen (`sharedUi/.../models/`) reads and writes model providers the way the
+harness's own Models page does (`packages/client/ui-settings-models`, 0.2.2-rc.1):
+
+- **Read:** `llm/listProviders` (live routes), `llm/listConfigurableProviders` (the
+  directory, with `defaultBaseURL`, `baseURLEnv`, `nativeAuth` and `error` since 0.2.1),
+  `settings/describe` (the namespace each provider is configured in), then one
+  `credentials/describe` over the key references, at most 64 per call. A profile names its
+  key with `apiKeyEnv`; one that names none uses `<ROUTE>_API_KEY`. The account route is
+  listed only while `session/modelCatalog` has models for it.
+- **Write:** profile fields as `settings/mutate` path ops fenced on the namespace
+  `expectedRevision` (`settings/conflict` when stale), then `credentials/set {ref, value}`.
+  Removing a key is `credentials/unset {ref}`; removing an added provider unsets its key
+  first, then its profile path.
+- **Check:** `llm/discoverModels {settingsNs, request}` is registered only by the pi-ai
+  family. The app sends it without `provider`, so the harness asks the endpoint rather than
+  answering from its own catalog, and offers it only for a profile with a base URL and a
+  protocol. DeepSeek has no check.
+- **Turn failures** that send people to the screen are read from the `turn/end` error
+  code only, never its message: `MISSING_CREDENTIAL`, `INVALID_CREDENTIAL`,
+  `ACCOUNT_SIGN_IN_REQUIRED`, `NO_ADAPTER`.
+
+The key crosses the wire in `credentials/set` (and in a check's `apiKey`) and nowhere else;
+the app keeps no copy.
+
+### DeepSeek account sign-in
+
+The Account page (Harness settings) drives the `account` namespace
+(`packages/api/account-controller`, harness 0.2.1-rc.2). The harness keeps the token in its own
+credential store; no call returns it.
+
+- **Read:** `account/getState {}` answers `{status: signed-out | credential-stored, links, attempt}`.
+  The harness keeps the latest attempt after it ends, so `attempt.phase` (`initializing`,
+  `waiting-browser`, `exchanging`, `committing`, `succeeded`, `cancelled`, `expired`, `failed`) is
+  progress only for the first four; a signed-in harness still carries a `succeeded` attempt. Only a
+  `waiting-browser` attempt has `authorizeUrl`, a one-time link. A failed attempt has `errorCode`
+  (`no-response`, `network`, `protocol`, `storage`). `getProfile {client}`, `getBalance {client}` and
+  `getUnnotifiedBonuses {client}` answer null while signed out; `ackBonusNotified {accountId, orderId,
+  client}` answers false when the account changed. `client` is `{version, locale, timezoneOffsetSeconds}`.
+- **Start:** `startSignIn {client, callbackOrigin, loginSource}` answers at once with an `initializing`
+  attempt, or joins the one that runs. The harness never opens a browser. The client does, with
+  `authorizeUrl`, and the sign-in ends when the browser is redirected to
+  `<callbackOrigin>/oauth/callback`, a route the harness serves on its own web server for the length
+  of the attempt (10 minutes at most). The harness accepts only `http://localhost`, `http://127.0.0.1`
+  or `http://[::1]` with an explicit port as `callbackOrigin`; anything else is
+  `gateway/internal` with `account: protocol`. So the browser that approves the sign-in must reach
+  the harness at its own loopback address: the app starts a sign-in only for a harness reached on
+  this phone's loopback (the built-in one, Termux, `adb reverse`), and for any other tells the person
+  to sign in on the harness computer.
+- **Finish:** there is no event for it. The official client follows the `account/watch` stream; the
+  app asks `account/getState` again, every 0.5 to 2 seconds while an attempt runs, and at once when it
+  comes back to the front. `deepseek-account/session-expired` arrives on `$events` when the harness
+  drops a sign-in DeepSeek rejected.
+- **Cancel and sign out:** `cancelSignIn {attemptId}` (a stale id changes nothing) and
+  `signOut {client}`, which keeps API keys and stops tasks running on the account;
+  `hasRunningAccountTasks {}` says whether any do.
+- **No account service:** a harness with its account plugin switched off still exports the calls and
+  answers `gateway/service-unavailable`; an older one answers `gateway/invocation-unavailable`.
+  Either hides the page.
 
 ### Error codes
 
@@ -504,7 +434,7 @@ The streams this app opens:
 | Endpoint | Opens with | Carries |
 |---|---|---|
 | `$events` | `ready` | host notifications and pending waterfalls |
-| `session/control` | complete `baseline` | projections for every live session (and queue and jobs from a 0.1.6 host) |
+| `session/control` | complete `baseline` | projections for every live session (one `changes:[{key,val}]` frame per committed event from 0.2.2; one `key`/`value` frame through 0.2.1), and queue and jobs from a 0.1.6 host |
 | `session/follow` | complete `snapshot` (+ `assistantStream` baseline) | one session's journal, and the reply being written |
 | `workspace/follow` | complete `baseline` | the workspace registry, its archive set and (0.1.7) its pin set |
 | `job/list` | `{type:"rows",jobs}` | the open session's background jobs, whole-set on every change (0.1.7) |
@@ -579,8 +509,13 @@ expands it back into one `assistant/chunk` per member: read as a single event a
 run swallows the sequence numbers of everything after its first, and the hole
 that leaves reads as a gapped journal.
 An `ignorable: true` marks an informational event a reader that does not
-recognise its `type` may skip; this client renders unknown events as passthrough
-rows either way.
+recognise its `type` may skip. The harness writes every `plugin:<owner>/<record>`
+record that way (the translator's `plugin:translator/request` and
+`plugin:translator/result` are the common ones). This client keeps such a record
+in the journal and lists it in Trajectory, but draws no transcript row for it.
+An unknown `type` without the marker is a required event and still renders as a
+passthrough row. History pages, follow snapshots and live entries all carry the
+flag through to the fold.
 
 ### Session format V3: attempts and settlements
 
@@ -656,9 +591,12 @@ snapshot. The two baselines are produced independently, so neither is
 authoritative on its own: the client keeps whichever carries the higher
 watermark.
 
-Each delta frame carries a `changes` array (`[{key, val}, …]`, one entry per key the committed event
-changed; harness 0.2.2 line onward). An older host sent one `{key, value}` per frame, which the
-client still reads.
+A `projection` frame's shape changed in harness 0.2.2. Through 0.2.1 every
+frame named one unit: `{type:"projection",sessionId,key,value,seq}`. From 0.2.2
+the host folds projections per committed event and one frame names every key
+that event changed: `{type:"projection",sessionId,seq,changes:[{key,val}]}`.
+The client normalizes the old single-key shape to a one-element `changes` list,
+so both generations share one apply path.
 
 | Key | Carries |
 |---|---|
@@ -673,9 +611,8 @@ client still reads.
 | `agentPreset` | `string \| null` — the preset this session runs |
 | `subagentCatalog` | `[{id, createdAt, mode: one-shot\|continuable\|unknown, label?}]` — the direct children, and since 0.1.7 the **only** source of them (`subagents/list` is gone). Activity is not in it: a child's running state is its own session row's `running` and `api-session/status` |
 | `subagentTiming`, `subagent` | a child's active-turn duration, and a descriptor-backed child's identity |
-| `turnOutline` | new in 0.1.2; the turn rail reads it |
-| `schedule` | new in 0.1.3; carried but not yet read by this client |
-| `agentTeam` | 0.2.1-rc.5 only — a lead session's roster and task board, see [the section above](#agentteam--a-lead-sessions-team). Absent on every other session, so the composer's team chip keys off it being non-null |
+| `turnOutline`, `schedule` | new in 0.1.2–0.1.3; carried but not yet read by this client |
+| `agentTeam` | experimental Agent Teams: `{members, tasks, failure?}` on every session once the bundle is on; read only on a Lead. See [Agent Teams](#agent-teams-experimental-harness-021-rc2) |
 
 `turnBoundary` is **not** on this list, though 0.11.4 said it was: it is declared
 in `SessionProjectionStateMap` only, which is host-side fold state, so it never
@@ -683,40 +620,6 @@ crosses the wire.
 
 An absent key means the harness composes no such service; clients hide the
 control rather than showing a dead one.
-
-## The settings plane
-
-`settings/describe` answers what the configuration plane holds without answering
-what the secrets are:
-
-```
-{writable: bool, document?: string,
- namespaces: [{ns, autoGenerate, schema, value, base?, user?, applies,
-               secrets: [{path: [string], set: bool}], revision}]}
-```
-
-Every read is redacted host-side: a schema node whose `meta` carries
-`role: "secret"` arrives with no value at all, so a namespace reports only the
-paths of its secrets and whether each is set. Values are written two ways and
-never both at once — `settings/update` `{ns, patch, expectedRevision}`,
-`settings/replace` `{ns, section, expectedRevision}` and `settings/mutate`
-`{ns, ops, expectedRevision}` change ordinary values, while `credentials/set`
-`{ref, value}` is the **only** call that carries a secret value across this
-wire, and `credentials/unset` `{ref}` clears one. A `ref` must match
-`^[A-Za-z_][A-Za-z0-9_]*$`.
-
-Writes are compare-and-set on the `revision` the caller last read: a stale
-revision is refused as `settings/conflict` rather than merged, so a client that
-takes a conflict re-reads `describe` before offering the form again. A provider
-that rejects a value answers `settings/rejected`, and its message is the host's
-own wording, shown as-is. `writable: false` means the plane is a document
-edited on the host desktop — `settings/openSettingsDocument` opens it there —
-so the client renders the values read-only instead of a form.
-
-The form is schema-driven, which puts one obligation on the client: a node kind
-it does not recognise must degrade to a read-only row, never to an exception or
-a blank panel. `llm/listProviders` and `llm/listConfigurableProviders` are two
-calls because one answers live routes and the other the configurable rows.
 
 ## Image attachments are normalized on ingest
 
@@ -883,7 +786,8 @@ the phone's own /24.
   the catalog. Auto review is offered only if present in those options.
 - `agentPresets/list` no longer requires `hasDocument`; `modeSelectionEnabled` controls
   the composer preset switch. `subagents/prompt` includes `delivery: queue | steer`.
-  Child transcripts open their own `session/follow` address and assistant baseline.
+  Child transcripts open their own `session/follow` address and assistant baseline. That address
+  must be a subagent address — parent and child session ids plus mode — not a plain session address.
 - `workspace/unarchiveSession` takes `{request:{sessionId}}` and returns
   `{archivedSessionIds}`.
   `workspace/follow` reconnects with `{type:"baseline",value:{items,archivedSessionIds}}`;
@@ -909,8 +813,10 @@ the phone's own /24.
 HTML/SVG previews disable JavaScript, file/content access, external network loads, and
 navigation; they have no native bridge. Related assets are fetched by Kotlin through
 `workspaceFiles/readBytes` with `options.baseFile` (`readRelated` on a 0.1.6 host) with
-bounded size and timeout. Unsupported files retain
-the path, retry, and an explicit host-open action, subject to host availability.
+bounded size and timeout. Files the app cannot draw retain the path, retry, a hex dump of their
+first bytes (a `readBytes` window of 16 KB), and a save-a-copy action that streams the file from
+`readBytes` in 256 KB windows. Files over the preview caps (32 MB as bytes, 4 MB as text) are not an
+error: the preview says so and offers the same save.
 
 Photo picking uses `GetMultipleContents("image/*")`. URI reads, bounds decoding and
 thumbnail decoding run sequentially off the main thread. The image admission ledger
@@ -987,8 +893,56 @@ fixture is `core/src/test/resources/protocol/5badb15.json`; `4878cda.json` remai
 for the earlier contract. See [validation status](VALIDATION-0.13.0.md) for run results.
 
 - Routes resolve relative to the configured proxy root, including token exchange, RPC, uploads, downloads and the mux. Host identity includes scheme and root path.
-- `schedule/catalog`, `list`, `history`, `update`, `delete` use `{request: ...}` except the argument-free catalog. Timing selectors retain explicit IANA zones and ISO weekdays. Updates echo a complete storage record in `expected`; catalog-only fields are removed. Creation stages a chat draft.
+- `schedule/catalog`, `list`, `history`, `update`, `delete` use `{request: ...}` except the argument-free catalog. Timing selectors retain explicit IANA zones and ISO weekdays. Updates echo a complete storage record in `expected`; catalog-only fields are removed. Creation stages a chat draft. (0.2.2 replaces `update`/`delete` with `schedule/edit` and changes the catalog/list shapes — see [0.18.0](#0180-contract-changes-harness-022-rc1).)
 - `pluginManager/listBundles`, `listPlugins`, `registries`, `inspect`, `installBundle`, `waitForInstall`, `cancelInstall`, `setBundleEnabled`, `setPluginEnabled`, `removeBundle` use the host method parameter names. Bundle toggles use `name`, entry toggles use `id`. Installation defaults to disabled in the manager UI. Actual installed version and application outcome are shown separately. Script approvals name the listed packages explicitly. An absent recovery receipt is unknown, not success. Install IDs persist across process restart; install and recovery requests have no ordinary RPC read timeout.
 - A question request may carry `wait: {callId, timed?}`. Timed requests attach `userQuestions/attachWait` using `agentId` and `callId`, then count the opening `remainingMs` locally. Focus pauses; edits and Take time hold. Closing hides the card. Expiry rejects with `UserQuestionError/ASK_TIMED_OUT` and releases the claim. The projection decides continuation and settlement. `userQuestions/answer` submits later answers; inbox provenance marks queued replies. Requests without `wait` retain the legacy blocking flow.
 - Composer references retain UTF-16 spans, type, target and canonical mention text locally. Submission still uses ordinary text content. File candidates use the file-reference grammar; session candidates supply their canonical mention. Editing through a reference dissolves its metadata. Composer text and references, and question answer drafts, persist in local preferences across app restarts. They are scoped by host and session; questions additionally use call ID. Attachment bytes and upload state are not part of this persisted draft record.
 - YAML frontmatter is decoded with safe constructors and explicit size, nesting and alias bounds. Invalid headers remain visible. Partial JSON argument extraction is display-only and cannot create an executable tool request.
+
+## Agent Teams (experimental, harness 0.2.1-rc.2)
+
+Shipped as the optional bundle `@deepseek-ai/dsh-experimental-agent-team-profile`, offered switched
+off in the plugin manager (`OPTIONAL_BUNDLES` in `packages/boot/app-boot/src/profile.ts`). It adds the
+Team service (`agent-team`), nine model tools (`tool-agent-team`) and the web panel
+(`client-ui-agent-team`), and disables the ordinary `subagent`, `subagent_fork` and global child
+controls. Sources: `packages/experimental/agent-team/src/{projection,types,task-view,roster}.ts`.
+
+**There is no Team RPC.** The service registers one session projection and nothing on the remote
+API; teammates, messages and tasks are created and changed only by the agents' tools. The official
+web panel is read-only (roster, task board, open a teammate), and so is the app's.
+
+`agentTeam` is a wire projection (`teamProjectionDefinition`), so it arrives like any other key:
+in the `session/follow` snapshot and in `session/control` `projection` frames. Every session
+carries one once the bundle is on (each root is the implicit Lead of a team whose id is its session
+id); a host without the bundle publishes no such key, and the app shows nothing. The value:
+
+```json
+{"members":[{"id":"<leadSessionId>","name":"lead","role":"lead","phase":"active"},
+            {"id":"<childSessionId>","name":"reviewer","role":"teammate","phase":"provisioning|active|failed","error?":"…"}],
+ "tasks":[{"id":"task-1","revision":2,"subject":"…","description":"…","status":"pending|in_progress|completed",
+           "blockedBy":["task-0"],"writeScopes":["src/web"],"ownerName?":"reviewer","ready":false,
+           "writeScopeWarnings":["write scopes overlap with task-3"]}],
+ "failure?":"<why a persisted team record was rejected>"}
+```
+
+- The Lead is always the first member, named `lead`. Teammate names are permanent and never reused;
+  a teammate whose creation failed stays on the roster as `failed` with its `error`.
+- `phase` is durable lifecycle only. Whether a member is working right now is its own session's
+  running state (`api-session/status`), exactly as for any subagent.
+- Deleted tasks are omitted. `ready` is the host's: pending and every `blockedBy` task completed (a
+  deleted blocker never completes). `ownerName` is `lead` or a teammate name; there is no owner id.
+- `writeScopeWarnings` are advisory English sentences of the form `write scopes overlap with <taskId>`;
+  the app recognises that form to say it in the reader's language and shows anything else as sent.
+- `failure` is terminal for the projection: the host keeps publishing the last valid roster and
+  tasks beside it.
+- The view carries no description, model or message history. A teammate is a continuable child of
+  the Lead (`roster.ts` starts it through `subagents.startActivation` with `label: description`), so
+  it is listed in the Lead's `subagentCatalog` with its job as the label. The app reads the job
+  from there and opens the teammate's conversation the way it opens any continuable child:
+  `session/follow` with the subagent address `{parentSessionId, childSessionId, mode:"continuable"}`,
+  follow-ups through `subagents/prompt` and Stop through `subagents/interruptByParent`. A follow-up
+  sent this way is an ordinary child prompt, not a Team peer message, as on the web.
+
+The app shows the Team chip only on a Lead session (a child's own `agentTeam` describes an empty
+team it would lead, and the web panel reads the Lead's instead). Live updates come with the
+projection frames; there is nothing to poll.

@@ -2,6 +2,8 @@
 
 Thanks for your interest in DSH Mobile!
 
+Questions, or stuck on something? Ask on the [Discord](https://discord.gg/KNQSuDfhYv). Bugs and feature requests belong in [GitHub Issues](https://github.com/sorsama/deepseek-harness-mobile/issues).
+
 ## Setup
 
 - Android Studio (Koala or newer) with JDK 17+ and Android SDK 35.
@@ -18,8 +20,10 @@ Thanks for your interest in DSH Mobile!
 
 ## Repository layout
 
-- `core/` — pure JVM: wire protocol (DTOs, RPC client, WebSocket downlinks,
-  reconnect loop), session event folding, notification classifier.
+- `core/` - Kotlin Multiplatform: the wire protocol (DTOs, RPC client, WebSocket
+  downlinks, reconnect loop), session event folding and notification classifier build
+  from `commonMain` for Android and iOS; the OkHttp transport and commonmark renderer
+  stay in `jvmMain`. iOS targets are compiled on CI, not on a Windows desktop.
 - `app/` — Android UI: Compose screens, connection/discovery, foreground
   service, notifications, i18n.
 - `mock-harness/` — Ktor mock of the harness `/api` server for tests.
@@ -31,47 +35,32 @@ Thanks for your interest in DSH Mobile!
 - Kotlin official code style; one file per screen/component where sensible.
 - The wire layer parses leniently (unknown keys/events/tool cards must fall
   back, never crash).
-- UI strings live in `values*/strings.xml` only — never hardcode.
+- UI strings live in `values*/strings.xml` only — never hardcode. A screen that has moved to `:sharedUi` (the
+  Connect screen so far) reads its strings from `sharedUi/src/commonMain/composeResources/values*/strings.xml`
+  instead, in the same 11 languages; `docs/IOS.md` ("Strings") has the rule and `tools/shared-strings/sync.mjs`.
 - Pull requests need CI green (unit tests + lint + assemble).
+
+## Windows and system bars
+
+The app draws edge to edge, so every window has to pad for the status bar, the gesture or
+navigation bar and the keyboard itself. Two windows got this wrong in 0.19.0 (the Automations
+footer and the Terminal key row sat under the gesture bar on a real phone), because a plain Compose
+`Dialog` is laid out *inside* the system bars on Android 15 and newer while its content is measured
+at the full display height.
+
+- A full-screen page or a viewer: **`DsFullScreenDialog`** (`ui/components/DsFullScreen.kt`).
+- A centred confirmation, a rename, a small form: **`DsDialog`**.
+- A picker or a list of choices from the bottom: **`DsBottomSheet`**.
+- Never call `Dialog(`, `DialogProperties(`, `AlertDialog(`, `Popup(` or `ModalBottomSheet(`
+  directly, and never write `decorFitsSystemWindows` anywhere else. `WindowRulesTest` scans
+  `app/src/main/java` and fails the build with the file, the line and the component to use.
+- Anything pinned to the bottom of a screen (a footer, a key row, a composer) must sit inside the
+  insets, not under them. Check it on the emulator with **both** gesture navigation
+  (`adb shell cmd overlay enable com.android.internal.systemui.navbar.gestural`) and three-button
+  navigation (`...navbar.threebutton`), on an API 35 or newer image. Unit tests and lint cannot see
+  this kind of bug.
 
 ## Release
 
 Tag `v*` → the Release workflow builds and publishes a signed APK (when
 signing secrets are configured) or an unsigned APK.
-
-For a local release that a phone on the same network can install without a
-cable, also publish it to the download page served on port 8080:
-
-```sh
-DSH_VERSION_NAME=0.22.5 ./gradlew :app:assembleRelease
-node scripts/publish-apk.mjs --version 0.22.5 --note "本次改动：…" --verify
-```
-
-The script copies the APK to `$DSH_APK_DIR` (default `../PiDeck-Mobile/apk`),
-merges `SHA256SUMS.txt` without dropping other projects' entries, and rewrites
-the DSH Mobile block of `index.html`; rollback links are generated from the
-APKs that actually exist in that directory. `--verify` re-reads the result over
-HTTP (status, byte count, checksum list, landing page).
-
-The same run also publishes the GitHub Release for `v<version>`: it uploads the
-APK as the release asset and writes the body from the tag annotation, the
-commits since the previous tag, and the checksum/size of this build. The release
-is marked Latest, so the releases page always points at the build the download
-page serves. Pass `--no-release` to publish only to the local download page.
-The workflow on tag pushes skips releases that already exist, so a local publish
-is never turned into a draft afterwards.
-
-`gh` must be logged in (`gh auth status`); set `DSH_GITHUB_PROXY` (for example
-`http://127.0.0.1:7897`) when the API needs a proxy.
-
-To fill in releases that were only ever tagged:
-
-```sh
-node scripts/backfill-releases.mjs --dry-run   # what is missing
-node scripts/backfill-releases.mjs             # build them
-```
-
-It walks the `v*` tags in order, takes `DSH-Mobile-<version>-release.apk` from
-the download directory (skipping versions whose APK is gone), and skips tags
-that already have a release. `--from 0.22.0` limits the range; `--no-asset`
-creates release pages without binaries.

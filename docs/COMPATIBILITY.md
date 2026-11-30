@@ -6,8 +6,13 @@ DSH Mobile speaks the DeepSeek Harness web-client protocol over `/api`. The prot
 
 | DSH Mobile | Harness | Notes |
 |---|---|---|
-| 0.22.16 | 0.2.2-rc.3 | Same protocol baseline as 0.22.14. Checked against the 0.2.2-rc.3 source: the `session/control` projection deltas are one `changes` batch per event (the client reads that batch and the older single-key frame); the session log format is unchanged; rc.3 adds a chat-import plugin and a Windows updater fix; see [validation](VALIDATION-0.22.16.md) |
-| 0.22.14 | 0.2.2-rc.1 | Automation's list, edit and delete follow `schedule/edit` and the Host-level `schedule/list`; a 0.2.1 host keeps the older `schedule/update`/`schedule/delete` pair. `session/attachment` takes the whole stored reference, with the flat id retried for older hosts. Session format stays v4, and the event types only gained members |
+| 0.25.0 | 0.2.2-rc.1 | Same pinned harness and protocol baseline label as 0.24.0. Plugin add-ons need the `dsh-ui-sync` plugin on the harness (0.2.0, or 0.2.1 for right-to-left mirroring) and, through a relay, relay 0.5.0 or later. The Browser tab, dictation and the balance in a second currency add no harness calls. The iOS beta (iPhone and iPad) uses the same calls as Android for connecting, pairing, the session list, chat and requests; it was checked only in the iOS simulator in CI against the mock harness fixtures, not on a real device and not against a live harness. Android was checked against a Local network demo harness on 0.2.1-rc.2 on an Android 17 emulator. The built-in harness was not re-run for this release |
+| 0.24.0 | 0.2.2-rc.1 | Same pinned harness and protocol baseline label as 0.23.0. It adds optional calls, each gated so a harness that lacks them simply does not show the feature: `settings/describe`, `settings/mutate` and `credentials/*` (Harness settings), `account/*` (Account), `pluginMarket/*` (Discover, which needs the harness's optional plugin market bundle), the `agentTeam` session projection (the Team chip, which needs the Agent Teams bundle) and `agentPresets/read` (View contents). Checked against a Local network demo harness on 0.2.1-rc.2, on emulators (Android 17 and Android 11): Harness settings pages (read, edit, reset, a refused change), Account (state, start and cancel sign-in), Discover (markets, search, the install confirmation), the Team projection and View contents. Saving an API key and a signed-in account were not exercised. The built-in harness was not re-run for this release. Installing from a market needs pnpm, which the built-in harness's runtime does not have, and DeepSeek sign-in completes only on a harness reached at this phone's own loopback address |
+| 0.23.0 | 0.2.2-rc.1 | No protocol change, same harness and protocol baseline label as 0.22.0. Checked against a Local network demo harness on 0.2.1-rc.2, on emulators (Android 17 and Android 11). The built-in harness was not re-run for this release. Auto-translate thought process needs a harness with the translator plugin set up; without it the switch says so and does nothing |
+| 0.22.0 | 0.2.2-rc.1 | The built-in harness (Beta) runs harness 0.2.2-rc.1 from runtime release 2026.11.15-2, whose `minAppVersion` is 0.22.0. On emulators it ran chats, commands (Run it and Ask me first), clones and harness updates; a Local network demo harness on 0.2.1-rc.2 still connected and listed its sessions. Same protocol baseline label as 0.19.0 |
+| 0.20.0 | 0.2.2-rc.1 | Same harness and protocol baseline as 0.19.1, with no wire changes: pull-to-refresh in Sessions, session-list resync, dialog scrim dismissal and the split Commands/Skills sheet |
+| 0.19.1 | 0.2.2-rc.1 | Same protocol baseline and the same harness as 0.19.0, with no wire changes. The sessions drawer fix (#70) was also checked against 0.2.1-rc.2 |
+| 0.19.0 | 0.2.2-rc.1 | All 15 real-host conformance scenarios pass on 0.2.2-rc.1, which changed live state frames, schedule edits, subagent chat addresses and image reads. Saving or deleting an automation needs a 0.2.2 host, because `schedule/edit` replaces `schedule/update` and `schedule/delete`. The in-app protocol baseline label still names the 0.2.1-rc.2 fixture until that fixture is regenerated |
 | 0.18.0 | 0.2.1-rc.2 | Same protocol baseline as 0.17.0. Rewind to this message, from holding a sent message, needs dsh-rewind-plugin on the host |
 | 0.17.0 | 0.2.1-rc.2 | All 15 real-host conformance scenarios pass on rc.2, including a typed round trip through `terminal/attach`. The terminal falls back to follow-and-call on hosts before 0.2.1-alpha.3 |
 | 0.16.0 | 0.2.1-alpha.2 | All 14 real-host conformance scenarios passed across full and targeted runs; Android and signing gates in [validation](VALIDATION-0.16.0.md) |
@@ -59,6 +64,20 @@ against a live host.
 
 - Do not interchange 0.10 and 0.9 on harness 0.1.3 and 0.1.2: live replies and command arguments changed. Upgrade both app and harness, or neither.
 - 0.9.0 cannot speak the 0.1.1 protocol; the handshake fails.
+
+## Built-in harness runtime
+
+The harness the app can run on the phone comes from [`sorsama/dsh-mobile-runtime`](https://github.com/sorsama/dsh-mobile-runtime),
+a third versioned contract. Each runtime release states the lowest app version that may install it
+(`minAppVersion`); an older app says so and offers its own update. Harness updates arrive without
+an app update as long as they keep that number.
+
+| DSH Mobile | Runtime releases | Harness | Notes |
+|---|---|---|---|
+| 0.22.0 | `2026.11.14-1` to `2026.11.15-2` | 0.2.2-rc.1, Node.js 24.22.3 | All of these ask for app 0.22.0. `2026.11.15-1` adds the Android command presets (`runtime.permissions` version 1). `2026.11.15-2` (version 2) sends an approval's whole text, refuses one above 256 KiB, and puts a code on every denial; the app asks for version 2 before "Ask me first" is relied on. Releases `-1` and `-2` of 2026.11.14 reused a layer id for different content; the app matches layers on id and SHA-256, so they update correctly |
+
+Tested on x86_64 emulators (API 30, API 34 desktop and API 35). arm64 phones run the same releases
+built for `arm64-v8a`, but no arm64 device has run them yet.
 
 ## Relay
 
@@ -116,31 +135,40 @@ in the validation document.
 
 See [protocol notes](PROTOCOL.md) for the shapes.
 
-### 0.2.2-rc.3
+### 0.2.2
 
-The one client-visible wire change in this baseline move is in `session/control`: its projection
-deltas are now one `projection` frame per committed event carrying a `changes` array of
-`{key, val}` entries (`SessionProjectionUpdate.changes`, `control.ts`), where the older shape was a
-single `{key, value}` frame. A client that read only the single-key shape decoded none of them, so
-the inbox dock, the task board and every other live projection stayed empty while only unary reads
-refreshed — the failure `InboxQueueTest` now pins against a real harness. The client reads the
-batch and still reads the legacy single-key frame. The session log format is unchanged and the event
-vocabulary only gained members; rc.3 itself (a chat-import plugin plus a Windows updater fix) added
-no further wire change. The baseline fixture moved to `38a6a5c` (`dsh-v0.2.2-rc.3`) and
-`DshCore.PROTOCOL_BASELINE` now reads `0.2.2-rc.3`.
+Live projections are folded per committed event: one `session/control` `projection` frame carries
+`changes:[{key,val}]` for every key the event touched, where through 0.2.1 a frame named a single
+`key`/`value`. The app normalizes both, so model selection, permissions, todos, goal, plan, the
+inbox queue, subagent catalog and agent preset continue to update live. `session/follow` gained
+`activate`, which the app now sends so an opened session is promoted like the web client's follow;
+the host never promotes a subagent child this way. `session/page`'s `throughSeq` became optional,
+which changes nothing for the app (it still pins the follow cursor).
 
-### 0.2.2-rc.1
+`session/attachment` now takes the whole durable image reference (`{sessionId, attachment}`
+instead of `attachmentId`); the app sends it and keeps the id-only request only as a fallback for a
+host that refuses the new form as invalid input.
 
-Automation moved onto one `schedule/edit` method: `schedule/update` and `schedule/delete` are gone,
-the update patch names `title`/`prompt`/`timing`/`target`/`active` instead of taking the whole
-observed record, and the optimistic revision is `expectedUpdatedAt` rather than `expected`.
-`schedule/list` is Host level and takes no `sessionId`; `schedule/history` dropped it too. A stored
-task now names its destination in `target` instead of a flat `sessionId`, so the app addresses a row
-by its destination Session. All of it is behind a `capability-unavailable` fallback to the 0.2.1
-pair, so an older host keeps working. `session/attachment` also takes the whole stored
-`ImageAttachmentRef` under `attachment`; the old flat `attachmentId` is refused as
-`gateway/arguments-invalid`, and the app falls back to it only for a host that answers that. Session
-format stays v4 and the event vocabulary only gained types.
+The schedule management API was replaced: `schedule/update` and `schedule/delete` are gone and both
+are one `schedule/edit` (`{id, action, patch?, expectedUpdatedAt?}`), the conflict check compares
+`updatedAt` rather than a complete record, `schedule/list` is the host-wide paged list, and catalog
+entries carry the destination as `target`, list `involvedSessionIds`, use `active|paused|ended`, and
+include `kind:"rrule"` tasks. The app reads all of these; per-session Automations match the delivery
+Session or any involved Session, the Inactive filter means "not active", and an RRULE task shows
+its rule read-only rather than failing or crashing the editor. A 0.2.1 host keeps its old
+`update`/`delete` methods, which this build no longer sends.
+
+The `ask_user_question` intent union is open. 0.2.2 adds `kind:"approval"` (experimental CUA plugin);
+the app decodes any unknown intent into an opaque value and renders the question's own options, so a
+question batch is never dropped because of a presentation tag.
+
+Child transcripts are opened with a subagent address, not a plain session address:
+`{kind:"subagent", parentSessionId, childSessionId, mode}`. 0.2.2 hosts require it and
+refuse a plain address with `subagent Sessions require their durable parent address`; the app
+opens agent chats this way. A one-shot child is read-only, and a child whose descriptor has not
+arrived yet (`unknown`) is read-only only until it does. A continuable child is messageable while
+its exact parent Agent is live on the host (`subagents/prompt` answers `subagent/parent-unavailable`
+otherwise).
 
 ### 0.2.1
 

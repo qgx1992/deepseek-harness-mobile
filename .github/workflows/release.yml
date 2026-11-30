@@ -45,7 +45,7 @@ jobs:
         run: echo "DSH_VERSION_NAME=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
 
       - name: Unit tests
-        run: ./gradlew :core:test :mock-harness:test :app:testReleaseUnitTest --stacktrace
+        run: ./gradlew :core:jvmTest :mock-harness:test :app:testReleaseUnitTest --stacktrace
 
       - name: Build release APK
         env:
@@ -71,20 +71,7 @@ jobs:
           sha256sum *.apk > SHA256SUMS.txt
           ls -la
 
-      - name: Note whether this release is already published
-        id: existing
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "exists=true" >> "$GITHUB_OUTPUT"
-            echo "::notice::Release $GITHUB_REF_NAME already exists; leaving it as published."
-          else
-            echo "exists=false" >> "$GITHUB_OUTPUT"
-          fi
-
       - name: Publish GitHub Release
-        if: steps.existing.outputs.exists != 'true'
         uses: softprops/action-gh-release@v2
         with:
           draft: true

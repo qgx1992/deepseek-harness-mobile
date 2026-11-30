@@ -7,350 +7,1060 @@ All notable changes to DSH Mobile are documented here. Format based on
 
 ### Changed
 
-- **The protocol baseline moves to DeepSeek Harness 0.2.2-rc.3.** `DshCore.PROTOCOL_BASELINE` and
-  `PROTOCOL_COMMIT` now read `0.2.2-rc.3` / `38a6a5c`, checked against the installed rc.3 bundle.
-  rc.2 changed one wire the client reads — `session/control` projection deltas are now one `changes`
-  batch per event instead of one `{key, value}` frame (see Fixed) — and its other work (named and
-  multi-level subagents, AgentTeam, worktree review, a plugin sidebar) rode the same wire; rc.3 (a
-  chat-import plugin plus a Windows updater fix) added no further wire change. Settings → About shows
-  the new baseline.
-
-- **The transcript lists a turn's work step by step, with no process row.** The `Process · N steps`
-  fold, the tool-call and context group headers, the 32-step auto-fold and the *Work details* /
-  *Steps fold when* settings are gone. A transcript row is now one node — a thought, a tool call, an
-  injected context block or a reply — in the order the harness produced it, which is how the desktop
-  Web client reads a session. Rows are drawn straight from the node list, so a turn no longer has to
-  be re-folded when it settles, and every row keeps its identity from the moment it streams in.
+- **The chat's top bar is one row, and its view tabs step aside while you read back.** The session
+  title now sits over the model name, and one tap on that pair opens the model picker (a subagent's
+  chat shows its model without the picker). It replaces the boxed model button on one row and the
+  title on the next. The run status, agent preset, team and subagent tags share one row under the
+  title, and that row is only there while one of them applies. Dragging back through older messages
+  folds Chat, Trajectory and Files away so the conversation gets the room; dragging toward the newest
+  message, or reaching it, brings them back. They stay put on the Trajectory and Files views and
+  while a sheet is open.
+- **A quieter session list.** The mascot now marks only the sessions worth a look: one that is
+  running, and one that is waiting for you. Every other row, and every archived one, has a small
+  dot in its place, so the titles still line up and the list stops looking like a wall of logos.
+  The open session is still shown by its highlight.
+- **Move a session without a handle on every row.** The six-dot grips are gone. To move a session,
+  hold it and choose **Move session**: the row lifts, and you drag it to its new place (tap it or
+  **Done** to put it down). To move a project in the By project order, hold its header and drag. The
+  order of the list works exactly as before, and TalkBack still offers **Move up** and **Move
+  down** on every row.
 
 ### Fixed
 
-- **The queue dock and every live projection work again on current harness.** `session/control` now
-  sends one `projection` frame per committed event carrying a `changes` array of `{key, val}`
-  entries, where an older host sent a single `{key, value}` frame. The client decoded none of the
-  batched frames, so the inbox dock, the task board and every other live projection stayed empty
-  while only the unary reads refreshed. It now fans the batch out and still reads the legacy
-  single-key frame.
+- **A question's answer field is no longer cut off with nothing to show that the card scrolls.** When
+  the agent asked a question with a couple of options, the card stopped at about a third of the
+  screen, so the "Type your answer" field could end half hidden behind Skip and Submit and nothing
+  said there was more. The options and the field now scroll above Skip and Submit, which stay put
+  and whole; where there is more to scroll to, that edge fades into the card and ends on a thin
+  line. Tapping the field brings it fully into view, with the keyboard up too, and the second
+  question of a pair opens at its top. On a phone held sideways the card used to shrink to its title
+  with no way to answer it; it now folds to a strip with a button that opens the whole question in
+  a sheet.
+- **The "Sessions" title was cut to "Ses…" in a narrow list**, such as the list docked beside the
+  chat on a phone held sideways. It now steps down a size, and when that is still too wide the sort
+  order moves into the **More** menu (and, at the largest text sizes, the buttons go under the
+  title), so the name is always whole and no button is cut off.
+- **Add-ons: a plugin's name now reads like the other section labels** in Settings, in capitals and
+  in the same style, instead of in a style of its own.
+- **On a phone held sideways, the session list now gets the screen's height.** In the list docked
+  beside the chat, the title, the filters, the "Needs you" card and the "Start a task" bar used up
+  the height and left room for no session at all (and at the largest text sizes, not even for the
+  list's first heading). When the screen is that short, the title, the filters, the search field
+  and a waiting session scroll away with the list, so dragging up shows several sessions at once.
+  The "DSH" name, the harness and the settings gear stay in place at the top. A waiting session is
+  now one line with its name; tap it to open its card, with Review and Approve both in view (the
+  title and the command scroll if they do not fit), in place of the list, and tap its top line or
+  Back to close it. Moving a session works as before. A phone held upright looks as it did.
+- **The settings gear is no longer pushed out of a narrow session list at larger text sizes.** In
+  the list docked beside the chat on a phone held sideways, the "DSH" name and the harness button
+  took the whole top row and the gear slid past the edge. The gear now always keeps its place at the
+  end of the row: the "DSH" name steps aside first, and the harness button shortens its label to
+  fit.
+- **The session list no longer repeats a date heading.** In Manual order it could read "Today",
+  "Nov 26" and then "Today" again, because that order is yours (and each project's own) and does not
+  follow the dates, so a heading opened every time the day changed. Manual order now has no date
+  headings at all: the rows stay exactly where you put them and each one still shows how long ago it
+  changed. When you have pinned sessions, a **Sessions** heading marks where the rest of the list
+  begins. **Sort by last update** keeps its date headings, and there each day is named once. Group
+  by project is unchanged.
 
-- **Images load again on harness 0.2.2-rc.1.** `session/attachment` wants the whole stored reference
-  (`{sessionId, attachment:{attachmentId, mediaType, bytes, width, height, …}}`), not a flat
-  `attachmentId`; the flat form is refused as `gateway/arguments-invalid`, so every inline image and
-  every screenshot a tool returned fell back to "couldn't load". The request now carries the
-  reference, and a host that only knows the flat form is retried that way.
-- **Automation keeps working on harness 0.2.2-rc.1.** That release folded `schedule/update` and
-  `schedule/delete` into `schedule/edit`, made `schedule/list` Host level (no `sessionId`) and moved
-  a task's destination into `target`. Saving or deleting a task, and the per-session list, therefore
-  failed against it. The client now speaks `schedule/edit` (named patch, `expectedUpdatedAt`) and
-  addresses a row by its destination Session, and falls back to the 0.2.1 endpoints when the host
-  answers `capability-unavailable`.
-- **A host older than 0.2.2-rc.1 still reads automation.** Such a host fails the gateway's boundary
-  validation (`gateway/input-invalid`) for the reshaped `schedule/list` and `schedule/history`
-  requests instead of reporting the method missing, so the retry never ran and listing a task threw;
-  its `schedule/update` answer, `{updated, record}`, was also read as neither an update nor a
-  refusal. Both generations of the answer and the request now decode.
+## [0.25.0] - 2026-11-28
 
-### Internal
+![An iPhone and an iPad side by side: the iPhone shows a chat asking to allow a command, the iPad shows the session list beside a chat](docs/images/releases/0.25.0/devices/ios-beta-iphone-ipad.png)
 
-- The baseline fixture is now `core/src/test/resources/protocol/38a6a5c.json`, transcribed from
-  `dsh-v0.2.2-rc.3`: the 0.2.1-rc.2 shapes plus a `controlProjection` sample of the batched
-  `{key, val}` delta, and the two header fields that pin it to rc.3. The contract test that decodes
-  it is `Harness022Rc3ContractTest`, `SessionControlFrameChangesTest` pins the batched and legacy
-  projection shapes, and the harness-conformance CI job checks out harness `38a6a5c`
-  (dsh-v0.2.2-rc.3) instead of `687f282`.
+### iOS beta: DSH Mobile on iPhone and iPad
 
-- Release tooling now publishes the GitHub Release as part of the local release:
-  `scripts/publish-apk.mjs` uploads the APK and writes the body from the tag annotation, the commits
-  since the previous tag and the build's checksum/size, then marks it Latest; `--no-release` keeps
-  the old download-page-only behaviour. `scripts/backfill-releases.mjs` fills in versions that were
-  only ever tagged (it skips tags whose APK is gone from the download directory). The Release
-  workflow now leaves an already-published release alone instead of replacing it with a draft.
+DSH Mobile now runs on iPhone and iPad. The session list and the chat are the same screens as on
+Android, drawn by the same shared code, and an iPad shows the list and the chat side by side. This
+is a **beta**: every check so far ran in the iOS simulator in CI, and nobody has run this build on
+a real iPhone or iPad yet. If you have one, please try it and tell us what breaks.
 
-- `docs/DESKTOP-PARITY.md` compares the desktop harness (0.2.1-rc.5: 58 client UI plugins and the
-  host API packages behind them) with this client, and records what is already covered, what is
-  worth porting with the contract each item needs, and what deliberately stays desktop-only. Its
-  first batch — voice input, the plugin market and Agent Teams — landed in this release, so the
-  `speech`, `pluginMarket` and `agentTeam` sections below are written rather than listed as gaps.
-  The settings RPCs it notes as implemented-but-never-called are still unwired.
-- The three rc.5 surfaces are documented in `docs/PROTOCOL.md` under
-  [0.19.0 contract additions](docs/PROTOCOL.md#0190-contract-additions-harness-021-rc5), and
-  `MarketScenario` in `mock-harness` answers all of them so
-  `DesktopParityContractsEndToEndTest` can hold the client to the real argument names and the host's
-  own validation order.
-- A local `assembleRelease` now signs with the same certificate as the published releases. The
-  signing config reads `keystore.properties` at the repository root (gitignored) when the `DSH_*`
-  environment variables are absent, so CI keeps taking the key from repository secrets and a
-  workstation takes it from that file — either way one certificate signs every build, and an APK
-  built here installs over a downloaded release instead of colliding with it.
-- The parity document's second batch — host settings, secret masking, sharing and per-file diffs —
-  is recorded there with the contract each item needed; the two items that seemed missing on a
-  second reading (workflow-run nodes and cost) are corrected in that table: the client already folds
-  `tool-workflow/*` into a row and already shows `sessionStats`/`tokenUsage`, so what remains there
-  is presentation, not plumbing.
-- `docs/PROTOCOL.md` gained [The settings plane](docs/PROTOCOL.md#the-settings-plane): the
-  `describe` projection, why a secret never travels back, the compare-and-set on `revision` and what
-  `settings/conflict` and `settings/rejected` mean. `SettingsScenario` in `mock-harness` answers
-  `settings/*` and `credentials/*` so `SettingsContractsEndToEndTest` holds the client to those
-  shapes, including a host that mounts no settings controller at all.
-- The four batches of new strings ship as their own resource files
-  (`strings_hostsettings`, `strings_secretmask`, `strings_sharing`, `strings_diff`), each translated
-  into all ten locales, so `MissingTranslation` stays an error rather than a warning that gets
-  ignored.
+- **What works:** connecting to a harness on your computer over the local network, pairing with a
+  relay (typed or scanned code), the session list with search and filters, reading a chat with
+  Markdown and tool cards, writing and sending a message, stopping a reply, and answering what the
+  agent asks you: approvals, questions and plan reviews. The app reconnects by itself when you come
+  back to it.
+- **Not on iOS yet:** attachments, Settings, picking a model or an agent preset, slash commands,
+  subagents, the Trajectory and Files tabs, dictation and notifications. The built-in harness stays
+  Android only, so an iPhone needs a harness on a computer.
+- **How to install:** download `DSH-Mobile-0.25.0-unsigned.ipa` from the release and sideload it
+  with Sideloadly or AltStore and your Apple ID. It needs iOS 15 or newer. With a free Apple ID the
+  app stops opening after 7 days until it is signed again (AltStore can refresh it for you). Step
+  by step: [Installing on an iPhone](docs/IOS.md#installing-on-an-iphone).
+- **Tell us what happens:** open an [issue](https://github.com/sorsama/deepseek-harness-mobile/issues/new)
+  with your device, the iOS version and what you saw. A screenshot helps a lot. (#141)
 
-### Changed
-
-- **A long thought keeps its header while you scroll it.** An expanded thought already scrolls
-  inside its own box, so its header stays put while that text moves — but the transcript scrolls
-  too, and once the whole panel has gone up past the top edge the header went with it, leaving
-  "collapse" something you had to scroll back up to find. The transcript now draws a copy of that
-  header at its own top edge for as long as any part of the panel is under that edge, and tapping the
-  copy folds the thought where it stands. The panel reports its bounds on every placement and the
-  copy is drawn rather than remembered, so it arrives and leaves with the scroll; it uses the panel's
-  own inset and an opaque background, so the handoff from the real header to the copy has no visible
-  seam. `PinnedHeaderState` is the small piece that decides which panel owns the edge, and eight unit
-  tests hold it to that.
-- **A turn's work reads as a timeline, not as a stack of cards.** The folded group used to be a
-  titled card, each step inside it another bordered card, and both around what is really one
-  sequence — three nested frames for one turn. The frames are gone. The group is a rail down the
-  left edge now, with a dot per step: a thought, a tool call, one context group each. A failed call's
-  dot is red, a call still running is accent, settled work is dim, so the rail says at a glance where
-  a turn went wrong or is still going. It opens by default — reading the work is the reason it is on
-  screen, and a tap per turn was the friction the timeline exists to remove — while the header
-  still folds it back to one line carrying the turn's last thought. A turn with more than 32 steps
-  starts folded anyway: that many rows inside one list item is a stutter on a phone, not a read.
-  The rail lives in `TimelineNode`, which paints in a draw pass because a node's height comes from
-  a text block of unknown length and the line cannot be reserved before measurement.
-- **Short pickers open next to the control that asked for them.** The permission-preset chip in the
-  composer and the hold menu on the send button used to arrive as bottom sheets: a scrim over the
-  transcript and a trip to the far edge of the screen for three rows. They are anchored menus now —
-  a card directly above the control, flipped below when the control sits high on the screen,
-  clamped inside the window, and scrolling its own overflow. Both come from one new component,
-  `DsAnchoredMenu`, whose position provider keeps the popup on screen whatever the anchor's place
-  in the layout. Long, searchable pickers (models, presets, history, commands, references) keep the
-  sheet, which is what a sheet is for. The card is flat — a hairline border, no elevation: a popup
-  window is sized to its content, so a drop shadow is painted inside those bounds and the part
-  outside them is cut off, which showed up as a grey band hugging the card's edges. Everything the
-  menu opens over is a bordered, un-elevated surface too, so the flat card is also the consistent
-  one.
-- **The translate control of a thought lives in its header.** It used to sit under the reasoning
-  text, inside the panel's scroll area, so a long thought pushed it out of reach. It now rides in
-  the panel's title row, next to "Thought process", where it stays put however far the text scrolls;
-  the row still toggles the panel when tapped anywhere else. A host without a translator draws no
-  control at all, as before.
-- **The application id is `com.qgx1992.dshmobile`.** This fork renames the id and the Kotlin
-  namespace away from upstream's `com.labteto.dshmobile`, so the two builds install side by side
-  and neither replaces the other. Package declarations, imports, manifest attributes, backup rules
-  and resource references moved with it. Nothing migrates: hosts, tokens and settings stored by an
-  upstream install stay under the old id.
+<p>
+  <img src="docs/images/releases/0.25.0/devices/ios-session-list-iphone.png" alt="iPhone: the session list in a drawer, grouped by day, with search and filters" width="200">
+  <img src="docs/images/releases/0.25.0/devices/ios-chat-iphone.png" alt="iPhone: a chat with a Kotlin code block, a build log and links" width="200">
+  <img src="docs/images/releases/0.25.0/devices/ios-tool-cards-iphone.png" alt="iPhone: tool cards for a task list, two searches and a file read" width="200">
+  <img src="docs/images/releases/0.25.0/devices/ios-question-iphone.png" alt="iPhone: the agent asks whether a refused upload should be retried, with two answers to pick" width="200">
+</p>
+<p>
+  <img src="docs/images/releases/0.25.0/devices/ios-two-pane-ipad.png" alt="iPad: the session list beside the open chat" width="400">
+  <img src="docs/images/releases/0.25.0/devices/ios-approval-ipad.png" alt="iPad: a command waiting for Allow once or Don't allow beside the session list" width="400">
+</p>
 
 ### Added
 
-- **A session has a Git tab: its working tree, read off the machine that holds it.** The harness
-  publishes no git endpoint — not one of its 144 methods touches a working tree — so the tab asks
-  the host's own shell to run `git status --short --branch --untracked-files=all`, `git log` and
-  `git rev-parse --show-toplevel`, write them into one file under `.dsh-mobile-git/`, and read that
-  file back as text through `workspaceFiles/read`; the shell writes a temporary file and renames it
-  when it is done, so a file that is there is complete. One probe answers the whole tab: the branch
-  with its upstream and ahead/behind distance, every uncommitted entry with both porcelain columns
-  (`MM`, `R `, ` M` and `??` are different things to someone deciding what to commit), and the last
-  15 commits with git's own relative dates. Tapping a change runs a second probe for that file's
-  diff, shown a line at a time. Both commands pass `--no-optional-locks`, so reading a repository
-  never fights the agent for its index lock, and the file rather than the terminal's screen is the
-  interface on purpose: a screen is escape sequences and somebody's prompt theme, and a git tab
-  must not depend on either. Read-only — staging and committing stay with the agent, which is
-  already in that repository with better error handling than a phone button could offer — and it
-  reads when it opens and when you ask, not on a timer. Parsing lives in `core` as a pure function,
-  with 22 unit tests over output captured from real repositories in both shell dialects
-  (PowerShell 5.1 writes a BOM and CRLF; POSIX writes neither). A host without a terminal, a
-  session without a working directory, and a directory that is not a repository each say so in the
-  host's own words.
-- **Work details: the transcript's detail level, four steps, as the desktop Web client defines
-  them.** Settings → General gained a Work details row with Compact, Standard, Detailed and
-  Everything. The levels are not taste — each one is a row of the desktop's own table: whether a
-  finished turn's steps fold away, whether the running turn folds while it runs, whether a settled
-  turn keeps one line of its last thought under the closed row, and whether a folded group opens
-  before it is tapped. Detail is the default, so a running turn now shows its steps as they happen
-  and folds them when it answers; Compact and Standard fold the live turn too, Everything groups
-  nothing at all — adjacent tool calls stay separate cards, in order, which is what a turn that went
-  wrong needs. The stored values are the desktop's ids (`compact`, `standard`, `detailed`,
-  `verbose`), and the desktop's older names (`normal`, `expanded`) still read as Detailed, so a
-  preference keeps its meaning across clients. Row rhythm moved with it, to the desktop's numbers:
-  rows sit 6dp apart, an answer gets 12dp from the work above it, and a finished turn's controls get
-  16dp either side.
-- **The host's own runtime settings, edited from the phone.** Settings gained a Host settings row
-  that opens the desktop harness's configuration plane: every namespace the host publishes, with the
-  fields its schema describes — switches, text, numbers, enumerations, and credential slots that
-  report only whether they are set. The form renders the schema rather than a hand-written list, so
-  a namespace this build has never seen still appears, and a node kind it cannot draw degrades to a
-  read-only row instead of an empty panel. Writes are compare-and-set on the namespace's `revision`:
-  a conflict reloads the page with the other client's values and says so, a rejected value shows the
-  host's own message, and a deployment that keeps settings read-only shows them without offering to
-  change them. A secret is written through `credentials/set` and never comes back — the value stays
-  in the dialog's draft and is gone once it is accepted, so nothing secret reaches a log, a
-  preference file or this app's state. Hosts that mount no settings controller answer
-  `capability-unavailable`, and the row is simply not there.
-- **Keys in your own messages are masked.** A message you send that carries something key-shaped —
-  `sk-`, `ghp_`, `github_pat_`, `AKIA`, `xox[baprs]-`, a bearer token, a long hex or base64url run —
-  is drawn with its first eight characters and one bullet per remaining character, and a tap reveals
-  it. Only the drawing changes: the text is still the text you sent, so copy, edit-as-new, rewind and
-  the model all see it untouched. The matcher is deliberately conservative — URLs, UUIDs, slugs,
-  short commit hashes, bare numbers and CJK text are left alone — because a mask that eats ordinary
-  prose is worse than no mask at all.
-- **Share a workspace file, or open it in another app.** A file previewed from the workspace can now
-  leave the app: the bytes are fetched once, written under `cacheDir/share/`, and handed out through
-  a `FileProvider` scoped to that one directory with a per-intent grant. Both actions report a
-  refusal (no app on the phone takes that type) as a toast rather than a crash. Directories offer
-  neither, since there is nothing to hand over.
-- **Per-file diffs in the changed-files list.** Each file in a turn's changed-files card opens a
-  sheet with its hunks: monospace, dual line numbers, additions and deletions tinted from the theme.
-  The patch text is on no endpoint — `workspaceFiles` exposes no diff — so it is read from where it
-  actually exists: the `patch`/`input`/`diff` arguments of a tool call (apply_patch or a unified
-  diff, which carry real line numbers), and the `{path, oldText, newText}` metadata a `write` or
-  `edit` result carries, diffed locally. Paths match by suffix, so a patch naming `core/src/x.kt`
-  and a workspace path naming `/d/project/core/src/x.kt` are the same file. A file with no patch
-  text says so instead of showing an empty sheet, and the parser runs under a guard: garbage in, no
-  rows out, never an exception.
-- **Dictation in the composer.** A microphone sits beside the send button wherever the host composes
-  a recognizer; talk, and the transcript is appended to whatever is already in the box. The host
-  does the work — this client records 16 kHz mono PCM, wraps it in a RIFF header (`WavWriter`) and
-  posts one finished take to `speech/transcribe` — so a cloud recognizer and a local Whisper are
-  the same code path here, and which one runs stays the desktop's setting rather than the phone's.
-  The recording bar shows a level meter and Cancel/Stop, and a take that runs past the host's
-  `maxDurationSeconds` stops itself instead of being refused after upload. The microphone is drawn
-  only when `speech/catalog` answers with a usable provider, so a host without the namespace shows
-  nothing to tap and never asks for the permission.
-- **A Discover tab for plugins.** The plugins screen now has Installed and Discover, the second
-  listing whatever the host's configured market indexes publish: search, category and sort, paging
-  through `nextOffset`, and an entry page with its versions, publisher and why a version is
-  incompatible. Index sources are managed from the same tab. Installing reuses the existing
-  `pluginManager/installBundle` path with the `spec` the host prepared, so the approval, resume and
-  unknown-outcome bookkeeping is the code that was already there. Which entries are installed,
-  updatable, provided by the host itself, or not installable at all is the host's `installation`
-  field; this screen draws that answer rather than recomputing it.
-- **An Agent Teams sheet.** A session that is a team lead carries a chip in the header opening its
-  roster and shared task board, and tapping a teammate opens that agent's conversation. The board is
-  read-only on purpose: its `revision` field is a compare-and-set and the lead's own tools are its
-  only writer, so writing from the phone would either lose the race or win one it should not.
+- **Desktop web plugin items on the phone, and where each one shows.** With the `dsh-ui-sync`
+  plugin on the harness (0.2.0), items that web UI plugins draw on the desktop, such as a pet over
+  the chat or a button next to the message box, now show over the app's chat too, with the dialogs
+  they open. Settings has a new **Add-ons** card: **Show plugin add-ons** turns the whole thing on
+  or off for this phone, and **Choose where each add-on shows** lists every item by plugin with
+  **Both**, **Phone**, **Desktop** or **Off**. Each plugin is headed by its own title, and each
+  item says where it sits in the harness (**Sidebar footer button**, **Over the chat**, and so on)
+  instead of a raw slot id. An item whose spot exists only on the desktop gets just **Show on
+  desktop** and **Off**, so nothing is offered that cannot happen. On a narrow phone, a large font
+  or a long translation the choices stack as a list instead of wrapping or being cut off. The
+  choice is kept on the harness, so the
+  desktop follows a change made on the phone at once, and the other way round. The items come from
+  the real web plugins, drawn by the harness's own web page in a see-through layer, so a plugin
+  that works on the desktop needs nothing extra. That page costs about 250 MB of memory, so the
+  switch starts on only on phones with 6 GB or more, and the page loads only while some item is set
+  to show on the phone. A text field in a plugin dialog takes the keyboard, Back closes a plugin
+  dialog before it does anything else, the system's Remove animations setting reaches the plugins,
+  and TalkBack can read the items. In a right-to-left language such as Arabic or Urdu the app tells
+  the page which way the chat runs (and again when you switch the language in the app), so the
+  pet's corner and the buttons next to the message box mirror with the chat and a tray no longer
+  sits over a reply or the composer's buttons; this needs `dsh-ui-sync` 0.2.1. When the connection
+  drops and comes back (Wi-Fi off and on, a lost signal), the add-on page is loaded again once the
+  link has held for a second, on the chat you had open, instead of being left as it was. Works on
+  this phone,
+  on the local network and through a relay (relay 0.5.0 or later).
 
-- **A turn rail beside the history button** lists every turn of the session, not just the ones
-  loaded, and jumps to any of them. The history sheet answers "where did I ask that" and only
-  knows the messages the transcript has paged in; a long tool-heavy session opens on its last sixty
-  events, which is a handful of turns, and everything before that was unreachable without dragging
-  the transcript up screen by screen. The rail reads the harness's `turnOutline` projection, which
-  names a turn from the moment it opens, so the whole conversation stays navigable. Picking a turn
-  older than the window pages history back to it first, then lands on its prompt. Each row shows
-  the turn's number and the two previews the harness folds for it — the prompt and, once the turn
-  settles, the reply — and search matches the number as well as the text.
-- Where the host composes no `turnOutline` — an older deployment, or an assembly without the
-  projection registry — the rail lists the turns the transcript has loaded instead of offering a
-  control that cannot work.
-- **Workspaces in the chat list preview their newest five sessions** instead of unfolding every
-  session at once. The rest sit behind a **Show all N** row under the preview, and **Show less**
-  puts them back away. A workspace that holds the session you are reading always keeps that
-  session visible, so opening the drawer mid-run never hides where you are.
+  <img src="docs/images/releases/0.25.0/devices/addons-pet-chat-phone.png" alt="A chat with a plugin pet sitting over it and the plugin's Give treat button next to the reply" width="260">
+  <img src="docs/images/releases/0.25.0/devices/addons-page-phone.png" alt="Settings, Add-ons: each plugin item with Both, Phone, Desktop or Off" width="260">
+
+- **Add-ons show up without opening the harness on the desktop first.** A harness lists its plugin
+  items only once its web page has been opened, so on a harness nobody opened in a browser since the
+  plugin went in, the phone had nothing to show and Settings > Add-ons stayed empty. Now the app
+  notices that the list is missing something next to the harness's plugin list and opens the page
+  itself for a few seconds, out of sight, once per set of plugins; the pet then simply appears. The
+  Add-ons page has a **Find add-ons** button for the same look by hand (it works with the switch off
+  too), shows its progress, and says **Nothing found** when no plugin adds anything. Works on this
+  phone, on the local network and through a relay.
+
+- **Dictate a message.** On a phone that has a speech recognition service, the message box has a
+  microphone button. Tap it to start listening and tap again to stop: what you said goes into the
+  draft at the caret as ordinary text, with a space only where one belongs (Thai, Chinese and
+  Japanese are joined without one), and nothing is sent. While you speak, an animated level and a
+  **Listening…** line show it is on, what has been heard so far appears in the box in italics and
+  underlined, and **Cancel** throws the take away. The draft is never touched by a cancel, an error
+  or an interruption. It uses the phone's own speech service and prefers its offline model; the
+  audio is not sent to the harness, and the first time you use it the app says so. The microphone
+  permission is asked for on the first tap only; if it is refused for good, the message offers
+  **Open settings**. Dictation stops when the app goes to the background, another window covers it,
+  you switch session, or the speech service reports it lost the microphone, as a call does. Hold the microphone, or use Settings, Chat,
+  **Dictation language**, to choose the language (the app's, the phone's, or any of the 11); Ctrl+M
+  starts and stops it from a keyboard. **Settings, Chat, Dictation button** turns it off, and says
+  why it is missing on a phone without a speech service.
+
+  <img src="docs/images/releases/0.25.0/devices/dictation-phone.png" alt="The message box while dictating: a stop button, an animated level, Listening and Cancel" width="260">
+
+- **A Browser tab in the Workspace.** Next to Files, Preview and Terminal, it shows web pages: an
+  address bar, back, forward, reload or stop, the page title, and **Open in browser**, **Copy link**
+  and **Clear site data for this tab**. Tapping a local link in the chat (`http://localhost:5173`, an
+  address on your network) opens it there, and the tab lists the local addresses the agent and its
+  commands printed in this chat. What it can reach depends on the connection: on the built-in
+  harness `localhost` is this phone and opens; over the local network or a relay the harness
+  computer's `localhost` can't be reached from the phone, so the tab says so and, where it can,
+  offers the computer's address instead. Pages get no access to the app, its sign-ins or other
+  apps' links without asking, and keep their cookies and storage to themselves; see
+  [docs/SECURITY.md](docs/SECURITY.md).
+
+  <img src="docs/images/releases/0.25.0/devices/browser-localhost-phone.png" alt="The Browser tab explaining that localhost is the harness computer, with Try on 10.0.2.2:5173" width="260">
+  <img src="docs/images/releases/0.25.0/devices/browser-tab-phone.png" alt="The Browser tab showing a local dev server page" width="260">
+
+- **Show your DeepSeek balance in a second currency.** Settings, General has a new **Also show balance
+  in** row. Pick **Off** (the default), **Match my region**, or one of 20 currencies (USD, CNY, EUR,
+  JPY, GBP, KRW, INR, HKD, SGD, TWD, AUD, CAD, CHF, RUB, BRL, MXN, THB, IDR, TRY, SAR), and the usage
+  card and the Account page add an approximate amount after your real balance, such as
+  `54.12$ · ≈ 361.59 CNY`. The real balance stays first and exactly as before. The estimate is cut,
+  never rounded, so it can never read higher than the money, and it is left out when you pick the
+  wallet's own currency. The rates come from the free ExchangeRate-API (open.er-api.com), with a
+  copy on jsDelivr as a fallback when it is down. The app fetches them at most once a day and only
+  while the setting is on, and the request carries nothing about you or your account. The last good
+  rates are kept on the phone and used when you are offline, and once they are more than 7 days old
+  the estimate disappears rather than guess. The Account page links to the rate source. Every
+  language has its own wording for the row. (#136)
+
+### Fixed
+
+- **Keep your place in the transcript when its width changes.** Resizing the chat now preserves the
+  visible reading paragraph and the first visible history row without changing follow-tail behavior.
+  A reply still streaming also keeps its own stable row key while its text and caret update.
+
+- **A paired relay no longer shows as Unreachable when you can connect to it.** The Connect screen
+  decided a saved harness was reachable only if it could also read the host's home folder, and a
+  relay run with `privilegedMethods: loopback-only` (the setting its README recommends for a relay on
+  the internet) refuses exactly that request. The relay answered, a tap on its row connected, and the
+  row still said Unreachable; "reconnect to the last harness" skipped it for the same reason. A row is
+  now Reachable whenever the harness answers, with or without a home folder, and a successful
+  connection turns an Unreachable row Reachable and fills in its home. On iPhone the list is also
+  checked again when you come back to the Connect screen and when the app returns to the foreground,
+  as it already was on Android, instead of keeping the first answer until the app is closed.
+  (#141)
+
+- **The end of the newest message no longer hides under the composer's drawer.** Once a draft wraps
+  past one line the message box lifts into a drawer over the chat, and the drawer covered the bottom
+  of the transcript: the list was already at its floor, so the end of the message being answered
+  could not be scrolled out from underneath it. The transcript now keeps the drawer's measured
+  height as room at its end, so the newest message rests above the drawer and comes up with it as
+  the drawer grows, and the way-back-down button sits above the drawer too.
+
+- **Slow slash commands such as `/compact` no longer fail after 30 seconds.** Every slash command
+  is one request to the harness, and the app gave each request 30 seconds to answer. Compacting a
+  large session on a slow model gateway takes longer than that, so the app hung up at exactly 30
+  seconds, said **Command failed: transport failure: timeout**, and the harness's summary was thrown
+  away halfway. Commands now wait for the harness to finish, the way plugin installs already did.
+  (#139)
+
+- **A session you open just after connecting stays open.** Once connected, the app opens the
+  session you were last in, or the newest one. If you tapped a session in the list while the app
+  was still picking, its pick could take over a moment later: you were left in a session you had
+  not chosen, or in yours with no messages showing, and the next launch went back to the app's
+  pick. The session you open now always wins, and it is the one remembered for next time. (#141)
+
+- **Connecting no longer says Timeout because the network was slow to wake up.** Before it
+  connects, the app checks that a harness answers at the address and gives it a few seconds. The
+  first request after the phone wakes, or in a busy moment, can take longer than that by itself,
+  so a harness that was fine was reported as not answering and you were sent to check a firewall.
+  A check that times out is now asked once more before the app says so, and the same goes for
+  reconnecting to the last harness when the app opens. A refusal, a sign-in request or any other
+  answer is shown at once, as before; an address where nothing answers at all now takes twice as
+  long to report. (#141)
+
+### Internal
+
+- The shared UI is on Compose Multiplatform 1.11.1 and Kotlin 2.3.21 (from 1.7.1 and 2.0.21), with
+  the Compose BOM, Hilt, KSP and atomicfu moved to match, so the iOS screens to come get the common
+  back handler and the newer iOS text input. Android draws the same screens as before; the checked
+  shots are listed in the pull request.
+- iOS has a live connection behind the Connect screen: after connecting, the iPhone app reads the
+  harness's session list and shows how many sessions it has. The connection it reads through is one
+  port shared with Android (`HarnessConnection`), which the session list and chat build on next, and
+  `mock-harness --ci-fixtures` serves a demo harness with sessions, a transcript and a streamed reply
+  on port 3190 for those checks. (#141)
+- The session store no longer touches Android directly: its locks are atomicfu's, and the device's strings,
+  time zone, language, app version, preference files and log reach it through one small port
+  (`StorePlatform`), with the connection as `HarnessConnection` and the remembered last session as
+  `LastSessionStore`. Nothing the app does or shows changes; this is what lets the same store run on iOS
+  next. (#141)
+
+## [0.24.0] - 2026-11-19
+
+![Three phones: the Plugins page as a short list, a chat with a task list and a background command, and a Harness settings page](docs/images/releases/0.24.0/devices/hero-whats-new.png)
+
+### Added
+
+- **Change the harness's own settings from the app.** Settings, **Harness settings** lists what the
+  connected harness lets a client change: **Web search**, **Shell**, **Subagents**, **Agent loop** and
+  **Session log**, and any other settings the harness offers a page for. Until now these could only
+  be changed on the harness's own web page, which a phone-only user does not have. Web search
+  switches between Messages search and the Search and Fetch APIs, sets the endpoint and the results
+  per search, and keeps the API key on the harness: the key is never shown, only whether one is set,
+  and it can be replaced or removed (the page says when the same key also serves the DeepSeek model
+  provider, so removing it would stop chat too). Shell sets the command timeout and the output cap.
+  Subagents sets how deep and how many may run, and which models an agent may choose for them. Agent
+  loop sets the parallel tool calls, and Session log the upload switch. Switches and choices save as
+  soon as you touch them; numbers and addresses save on Done or when you leave the field. A field
+  that is empty or out of range is explained next to it before anything is sent, a setting you have
+  changed is marked **Changed** with a **Reset to default** button, and a change the harness refuses
+  puts the old value back and says why. A harness that cannot describe its settings does not show
+  the row.
+
+  <img src="docs/images/releases/0.24.0/devices/harness-settings-page-phone.png" alt="Harness settings, Subagents: the Maximum depth field marked Changed, with its Reset to default button" width="260">
+
+- **Sign in to DeepSeek from the app.** Harness settings has a new **Account** page. When the
+  harness runs on this phone's own address, **Sign in** opens DeepSeek's sign-in in your browser,
+  waits for it, and picks the result up when you come back to the app, even if the app was closed in
+  between. **Cancel sign-in** ends an attempt that is under way, and how the last one ended
+  (cancelled, timed out or failed, and why) stays on the page, under "Not signed in", until you start
+  the next one. Once you are signed in the page shows the account and offers **Sign out**. A harness
+  on another computer cannot be signed in from a phone: DeepSeek sends the browser back to an
+  address that only works on the same device as the browser, which from a phone is the phone itself.
+  For those the page says so and asks you to sign in on that computer. A harness without account
+  support does not show the page. Only the sign-in up to the browser opening, and its cancellation,
+  has been tried against DeepSeek's real sign-in page.
+
+  <img src="docs/images/releases/0.24.0/devices/account-sign-in-phone.png" alt="The Account page waiting for a sign-in, with Open browser, Copy sign-in link and Cancel sign-in" width="260">
+
+- **Discover on the Plugins page: browse a plugin market and install from it.** A harness with the
+  optional "custom plugin markets" bundle on shows **Installed** and **Discover** at the top of the
+  Plugins page as soon as the bundle is switched on, with no restart; without it the page is exactly
+  as before. The harness fetches and checks each market's list, so the phone never reads an index
+  from the internet itself. Discover lists a market's plugins as cards (name, one line, version,
+  publisher, and a word when you already have it, when an update is available or when it needs a
+  newer harness), with search and a chip for each category and label the market declares. A card
+  opens the plugin's own page: the full description, whether it works with this harness, who
+  publishes it, exactly where it installs from (the package, or the repository and commit), and one
+  button. **Markets** adds or removes the lists the harness reads, and a market that cannot be read
+  gets its own notice with **Retry** while the others carry on. Installing goes through the same
+  confirmation as the manual install, which shows the exact package or repository and warns that a
+  market's plugin is third-party code. The harness looks at the package first; if it is not the
+  package the market listed, or the harness's package tool fails (the built-in harness has no pnpm),
+  it says so and installs nothing. What a market lists is capped, so a broken or hostile list cannot
+  freeze the page.
+
+  <img src="docs/images/releases/0.24.0/devices/discover-phone.png" alt="Plugins, Discover: a market's plugins as cards, with category chips and a Markets button" width="260">
+
+- **See where a turn's time went, and open any record.** Under each turn in the Trajectory tab, one
+  stacked bar shows how its time split between waiting for the first token, the model writing,
+  tools running, waiting for your approval and everything else, with a legend that gives every
+  label, time and percentage in words, so nothing depends on colour. A card above the turns adds the
+  loaded session up: time, turns, model replies, tool calls (with how many failed or were stopped)
+  and tokens. Tap a turn to see its records, and tap a model reply or a tool call to open its
+  inspector: kind, status, start, duration, time to first token, token counts, the model, and its
+  input and output with **Copy**. **Show raw JSON** keeps the logged events one explicit tap away. A
+  number the harness did not record is left out, never shown as zero. A call you stopped shows as
+  **Stopped**. Tapping a tool call now opens the inspector instead of unfolding a short preview in
+  place.
+
+  <img src="docs/images/releases/0.24.0/devices/trajectory-timing-phone.png" alt="The Trajectory tab: Where the time went, with a stacked bar, its legend and the session's totals" width="260">
+  <img src="docs/images/releases/0.24.0/devices/trajectory-inspector-phone.png" alt="The inspector of a stopped PowerShell call: status Stopped, its input and its output" width="260">
+
+- **See an agent team at work (Beta).** When the harness has the experimental Agent Teams bundle
+  switched on, a **Team** chip appears beside the chat title. It opens the team: who is on it, what
+  each teammate is for and whether they are working, starting or failed, and the shared task board
+  grouped into In progress, Ready to start, Waiting and Done, with what each task waits on, the files
+  it plans to change and who owns it. Tap a teammate, or a task's owner, to open that teammate's
+  chat in the Subagents sheet, where you can follow it, send it a message or stop it. The list
+  updates live. The team sheet is read-only, like the web app's: the agents create teammates and
+  tasks themselves, and you ask the lead in the chat to change them. A harness without Agent Teams
+  shows nothing new.
+
+  <img src="docs/images/releases/0.24.0/devices/agent-team-sheet-phone.png" alt="The Agent team sheet on Tasks: one task in progress, one ready to start, one waiting and one done" width="260">
+
+- **See what an agent preset is made of.** In the agent preset sheet, **View contents** opens a
+  read-only page that lists the plugins a preset mounts, says for each whether it is always on, off
+  or depends on a condition on the host, and keeps the exact YAML one tap away (**Copy everything as
+  YAML**, and **Settings (YAML)** for each plugin). The harness (0.2.1) accepts no edits to a preset,
+  because presets change by installing a plugin bundle, so this page reads and never writes. A host
+  that cannot show a preset hides the button.
 
 ### Changed
 
-- **Work details gained its second axis: when the steps fold.** The desktop keeps two settings
-  side by side under `ui-chat` — how much a turn shows (`transcriptView`) and when a finished turn
-  folds away (`collapseTiming`) — and only the first was ported. Settings → General now asks the
-  second as well: *Answer lands* folds a turn the moment it settles, *Next message* keeps the turn
-  you just read open until you send a follow-up, so a long answer does not lose the steps you were
-  still comparing it against. Only the levels that fold at all are affected, and only the newest
-  turn — the one whose next prompt has not been written — is the one held open.
-- **The transcript no longer folds a turn's work by default.** Work details now default to
-  *Verbose*: every thought panel, tool card and context block sits in the order it happened, with no
-  "Process · N steps" row standing in for the turn — the list reads the way a desktop transcript
-  does. The other three levels and what each folds are unchanged and one tap away in Settings →
-  General → Work details. A device that never picked a level is moved to the new default once on
-  update (the old default, `detailed`, is read as `verbose` behind a marker), and a level chosen
-  after that is kept.
-- **The changed-files card starts folded.** A turn that touched a dozen files ended with a dozen
-  pills stacked over the reply, which is the part you were still reading. The card now shows only
-  the count, and a tap opens the list; the files are one tap away and holding one still offers
-  copy-path and mention. The fold is remembered per turn, so opening one turn's list does not open
-  the next.
+- **The Plugins page is a short list, and each bundle opens on its own page.** A bundle with a
+  hundred modules used to put a switch for every one of them on its card, so the page ran on for
+  screens. Each bundle is now one card with its name, version, how many of its modules are on, its
+  own switch and a chevron; tapping the card opens the bundle's page. A bundle the harness locks has
+  a lock and the word **Enabled** or **Disabled** where the switch would be, because a dimmed switch
+  looked off when the bundle was on. Search and the **All**, **On** and **Off** chips, each with its
+  count, stay pinned at the top of the list, with **Install or update** and **Create plugin** side
+  by side below them. When a search matches module names, the card names up to three of them. The
+  bundle's page has the full description, the switches first and the modules the harness locks last,
+  with the reason said once for each group instead of under every row (plugins that belong to no
+  bundle are grouped the same way on the list), and full-width **Update** and **Remove** buttons at
+  the end. A bundle with more than eight modules gets a search and chips of its own there, and two
+  modules that share a name show the id that tells them apart. Names no longer start with
+  `@deepseek-ai/dsh-`, so the part that tells them apart is the part you can read. (#122)
 
-- **A turn's steps fold into one row under its prompt.** Collapsed, a step still costs a row, so a
-  turn that thinks, reads a few files, thinks again and then answers left a stack of headers between
-  the question and the reply. Everything the turn did before the message it settled on now sits
-  behind a single "Process · N steps" row: prompt, folded process, answer. Tapping it opens the
-  reasoning panels and tool groups as they were. Turns that have not answered yet — and the turn
-  currently running — are left expanded, because their steps are the progress you are watching.
+  <img src="docs/images/releases/0.24.0/devices/plugins-list-phone.png" alt="The Plugins page: Installed and Discover, search, chips, Install or update beside Create plugin, a locked group and bundle cards" width="260">
+  <img src="docs/images/releases/0.24.0/devices/plugin-bundle-page-phone.png" alt="A bundle's page: its switches, then the group the harness locks, with the reason said once" width="260">
 
-### Fixed
+- **Every common tool call reads as what it did, not as JSON.** The task list, questions, subagents,
+  skills, image reads, background jobs, terminals, code lookups, goals, reminders and shared files
+  each have a row of their own: the task list says "3 of 7 done" and what changed, a question shows
+  your answer beside it, and a subagent row says what it is working on and opens it in the Subagents
+  sheet. A command run in the background shows the command and where it runs, with **Open job**
+  instead of the raw job id. A failed call keeps its own card (the command it ran, the edit it tried)
+  with one plain line saying why, including Auto review refusals and turn errors such as a busy
+  provider or a chat too long for the model. A command that only exited non-zero still shows its
+  output with its exit code. The raw metadata under each card and **Show raw JSON** beside each
+  output have moved to the call's hold menu, and a tool with no view of its own gets a readable
+  title with its arguments folded away. PowerShell rows say PowerShell.
 
-- **The Git tab no longer leaves its scratch directory in the tree it read.** The probe types a
-  cleanup command into the host's shell right after it has the answer, but typing is not running:
-  the tab closed the terminal before the shell had deleted anything, so `git status` in the user's
-  own repository gained an untracked `.dsh-mobile-git/` every time the tab was opened. The probe now
-  waits for its answer file to disappear before letting go of the terminal; if the shell is slow,
-  the read still wins and the directory is left for last.
-- **The drawer remembers which workspace groups you opened.** Its content leaves the composition
-  every time it closes, so anything remembered inside it left with it: you opened the group you were
-  about to work in, picked a session, and the next time you looked every group was folded again
-  except the one holding that session. Whether a group is open, and whether its preview is widened,
-  are stored preferences now, per workspace id — leaving the app no longer costs the arrangement
-  either. A group you have never touched still opens only when it holds the session on screen, so a
-  fresh install and a newly created workspace behave as before. Session subtrees stay in memory,
-  where the default is the path to the session you are reading and a remembered answer would
-  outlive the sessions it described.
+  <img src="docs/images/releases/0.24.0/devices/chat-task-list-phone.png" alt="A chat at Fully expanded: a task list saying 2 of 5 done, with what was added and changed" width="260">
+  <img src="docs/images/releases/0.24.0/devices/chat-background-command-phone.png" alt="A command run in the background: the command, where it runs, Running, and Open job" width="260">
 
-- **A Recent row says why the host refused, instead of "unreachable" for everything.** The probe's
-  verdict was thrown away and every failed probe became the same grey line, so a relay that was up
-  and answering `403` for a device whose pairing had expired read exactly like a laptop that was
-  switched off — and the two need opposite fixes. The card now keeps the outcome: "this relay no
-  longer accepts this phone — pair again", "the relay's certificate changed — pair again", "the
-  relay cannot sign in to the harness", "the harness refused this address", "something answers here,
-  but it is not a harness", TLS and DNS get their own sentences, and only a genuine non-answer still
-  says unreachable. A row whose refusal is a stale credential carries a **Pair again** button, since
-  re-pairing is the only thing that fixes it and the pairing screen is otherwise two taps away.
-- **The cold-start retry retries the network, not a decision.** The three attempts and the delayed
-  re-check exist for a radio that is still attaching; a `403` from a relay, a wrong certificate pin
-  or a host that is not a harness cannot read differently on a second try, and waiting out the
-  backoff before saying so only delays the sentence that tells the user what to do.
-- A connection that reports no description still repaints its row. `Reachable` now carries a
-  nullable description — reachability and description have been separate calls since 0.1.2 — so a
-  successful connect clears a stale "unreachable" verdict even when the home directory was not read.
-- **Check for updates asks this fork now.** The GitHub lookup pointed at the upstream repository,
-  whose releases carry the same tag and asset names but a different signing certificate. Every
-  phone on this build was therefore offered an "update" as soon as upstream published a version the
-  fork had not reached — and the APK it downloaded could not be installed over this one. The check,
-  and the release page it opens, now name `qgx1992/deepseek-harness-mobile`; a unit test holds both
-  URLs to that repository so the old value cannot come back silently.
-- **A healthy host is no longer reported as unreachable at launch.** The connection loop keeps its
-  last failure while it retries, and the connect screen was folding that into the Recent rows: the
-  first probe to miss — which happens routinely in the second after a cold start, while the radio
-  re-attaches — greyed out the very row the app was about to use, and auto-connect gave up without
-  starting at all, leaving the screen saying "cannot connect" beside a harness that was up. Named
-  hosts are now probed up to three times with backoff, a launch that missed every attempt gets one
-  delayed re-check, auto-connect retries instead of dropping the attempt, and a row is greyed only
-  by a terminal outcome — while a connection repaints it, so a card recovers where it stands.
-- The host card's protocol line reads **Protocol baseline** in all eleven languages. The value is
-  this client's pinned baseline, not the desktop harness's version, and no wire field carries the
-  latter: `host.describe` went away in 0.1.2 and the ready frame has held only `home` ever since.
+- **Command output, file reads, diffs and code in messages keep their columns.** Code in a tool card
+  no longer wraps mid-line: it scrolls sideways as one piece, the line numbers or the `+`/`-` stay in
+  place, a fading edge shows there is more, and **Wrap lines** in the block turns wrapping on for
+  prose. Code blocks in the assistant's messages now do the same, with a **Wrap lines** switch in the
+  block's header; they used to wrap. File reads are coloured by language, as code in messages is. An
+  open tool row only ever shows the start of a long result, however you opened it (the preview is
+  now 24 lines, it was 40), and **Show all** opens the whole output in a full-screen page that stays
+  smooth on a 200,000-line log, lets you select text, copy it all and search it. Step outcomes in the
+  compact rows are now icons with spoken names (running, done, failed, stopped) instead of "!", "…",
+  "✓" and "■", and a step's time sits in its row. A command you stopped reads as stopped, in amber,
+  with one **Stopped** label and no failed count. Paths, commands and JSON in these cards stay left
+  to right in Arabic and Urdu. The run statistics under the message box scroll sideways so the cache
+  figure can be read, and the "no model provider is ready" notice is a bar pinned above the
+  conversation, so it stays in view and does not cover a message.
+
+  <img src="docs/images/releases/0.24.0/devices/output-viewer-phone.png" alt="The full-screen output viewer showing a long PowerShell log, with search and Copy all" width="260">
+  <img src="docs/images/releases/0.24.0/devices/stopped-command-phone.png" alt="A stopped command in amber: Stopped before it finished, with one Stopped label" width="260">
 
 ### Fixed
 
-- **The Git tab answers on a Windows host: the probe speaks `cmd.exe` as well as PowerShell and
-  POSIX.** A Windows host's default terminal is `cmd.exe` — the harness picks it when no shell is
-  configured — and the probe was typing a PowerShell one-liner into it, which `cmd` takes for the name
-  of a program: it runs nothing, writes no file, and leaves the tab on "Reading the working tree…"
-  forever. The probe now asks `terminal/shells` for a shell it can drive — PowerShell first, then
-  POSIX, then `cmd` — and passes that `shellPath` to `terminal/create` instead of taking the default.
-  Each dialect gets its own command. Under `cmd` the log line cannot use `--format=%h%x1f…`, because
-  `cmd` expands `%ar%` from the environment before git ever sees it and the record comes back
-  mangled (on this machine `%ar%` is `ar.exe`), so that dialect asks for `--pretty=oneline
-  --abbrev-commit` and the commits carry the hash and subject with the author and relative time left
-  empty rather than invented.
-- **A probe that runs out of time reports a failure instead of a cancellation.** The ten-second wait
-  on the result file threw `TimeoutCancellationException`, which is a `CancellationException`, and the
-  tab read that as "this screen went away" and swallowed it — leaving the spinner up forever with
-  nothing to say. The wait now surfaces an error, bounded at 25 seconds overall, and asks whether the
-  coroutine was genuinely cancelled before it converts a timeout, so a real cancellation still
-  cancels. The message carries the shell it used, the dialect it spoke, whether the shell accepted
-  input at all, and the last lines of the terminal's own screen.
-- **The tab says which step it is on.** Opening a terminal on the host, asking the shell, waiting for
-  git and reading the answer now have a line each, in all eleven languages, so a slow host and a
-  stuck one no longer look alike.
+- **A harness reached on this phone's own address is found again after the app is closed.** Typing or
+  pasting `127.0.0.1` or `localhost` into Local network remembers the harness under **This phone**,
+  but the screen stayed on Local network, so after the app's process ended (the browser trip of a
+  sign-in is a good time for Android to do that) it opened on an empty Recent list and asked for the
+  link and token again. The screen now moves to **This phone** when you connect that way, and opens
+  there next time.
+- **Rows, cards and list items show that they are pressed again.** Holding a tool row in the chat,
+  a Settings row, an accent colour or a Trajectory row changed nothing on screen; only buttons,
+  chips and icon buttons answered. Every tappable item now takes a light tone while it is held (and
+  while a mouse points at it on a Chromebook), the same tone a pressed card shows, and a quick tap
+  is held long enough to see. The keyboard focus ring is unchanged.
+- **Turning the phone with a full-screen page open no longer leaves it blank.** Plugins, Models and
+  API keys, the Workspace panel and every other full-screen page went empty after a rotation, in
+  either direction, until it was closed and opened again. The page now lays itself out again for the
+  new shape, and the same holds when split screen changes the app's size.
+- **Changing the text size, display size, dark mode or language with the Plugins or Harness settings
+  page open keeps you there.** The app went back to the top of Settings, and the search, the chosen
+  chip and the open bundle on Plugins, or the open page on Harness settings, were lost. They now
+  come back as they were. What you were typing is not kept: a key on the Web search page comes back
+  as an empty, closed field, and a confirmation dialog is not reopened.
+- **Back closes a full-screen page on the second press when a text field has the keyboard up.** On
+  Android 11, where Back is a key press, the focused search field took the second press, so
+  the Plugins page needed three. The first Back now hides the keyboard and the second closes the
+  page; the output viewer's search works the same way.
+
+## [0.23.0] - 2026-11-17
+
+![Three phones: the Subagents sheet with its Close button, a chat at Fully expanded, and the Stop and archive dialog](docs/images/releases/0.23.0/devices/hero-whats-new.png)
+
+### Added
+
+- **Choose how much of the agent's work the chat shows.** Settings, **Chat**, **Work steps** has four
+  levels: **Compact**, **Standard**, **Detailed** and **Fully expanded**, each with a line saying what
+  it changes. Compact is the chat as it was and stays the default. Standard also names the step a
+  running group is on and shows the first line of the thinking. Detailed shows the running turn's
+  tool calls one by one instead of in a group. Fully expanded folds and groups nothing, opens tool
+  calls by itself and cuts very long output to its start with **Show all**. The level applies to the
+  chat, to a replayed session and to the subagent sheet; the Trajectory tab and the Details panel
+  look the same at every level. Tapping a row still opens or closes just that row. The choice stays
+  on this device and the host's settings are not touched. (#115)
+
+  <img src="docs/images/releases/0.23.0/devices/work-steps-picker-phone.png" alt="Settings, Chat: the Work steps picker with Compact, Standard, Detailed and Fully expanded" width="260">
+  <img src="docs/images/releases/0.23.0/devices/work-steps-compact-vs-fully-expanded.png" alt="The same chat at Compact, where the work is one folded row, and at Fully expanded, where the build command is already open" width="520">
+
+- **Translate a thought process on its own.** Settings, **Chat**, **Auto-translate thought process**
+  is off by default. When it is on, a thought process you open is translated once it has finished
+  and has stayed on screen for a moment, with the same provider and language as the **Translate**
+  button. Each translation sends the text to that provider; a model provider uses your tokens, Bing
+  and Google do not, and the switch says so. It also says when the connected harness has no
+  translation set up. At most two requests run at once, and a thought already written in your
+  language is skipped when the script makes that clear. Each thought is translated once:
+  translations are kept between opening, scrolling, reconnecting and restarting the app, and the
+  button and the switch share them. The original is one tap away. A failure keeps the original with
+  a **Retry**, and a failed thought is not tried again by itself. Leaving the session or turning the
+  switch off stops the requests. The closed row's preview line stays in the original language. (#113)
+
+  <img src="docs/images/releases/0.23.0/devices/auto-translate-switch-phone.png" alt="Settings with the Auto-translate thought process switch on" width="260">
+  <img src="docs/images/releases/0.23.0/devices/translated-thought-phone.png" alt="An opened thought process shown in English with a Show original link" width="260">
+
+### Fixed
+
+- **Archiving a session with work running asks once, and says what is running.** When the app already
+  knows that a turn, a background job or a subagent is running, Archive opens **Stop and archive**
+  straight away instead of a plain confirm first. The dialog lists the running work, with a
+  background job's command line, and says that stopped work will not carry on by itself and that the
+  session can be resumed from Archived sessions. For a chat that is not open, the drawer only knows
+  whether a turn is running. (#114)
+
+  <img src="docs/images/releases/0.23.0/devices/stop-and-archive-phone.png" alt="The Stop and archive dialog listing a background job's command line" width="260">
+
+- **Every sheet has a way out, and short sheets no longer start with an empty band.** A sheet with a
+  long transcript or the keyboard up fills the screen, so no dimmed area is left to tap, and a swipe
+  down from inside a long list scrolls the list instead of the sheet. Every sheet with a title now
+  has a **Close** button at the end of its title row (the start side in right-to-left languages),
+  still in reach after scrolling to the end and with the keyboard up. Back no longer gets stuck
+  behind a focused text field: on Android 11, with the keyboard up, the first back hid the keyboard,
+  the second did nothing and only the third closed the sheet; now the second one does. Sheets used
+  to leave room above the grabber for the status bar even when they sat halfway down the screen, so
+  a sheet with a single row looked pushed down. That room is now added only when a sheet actually
+  reaches the status bar, and the title and Close button stay clear of it. Close does the same job as
+  the **Done** button in the model picker and the **Cancel** button in the custom accent sheet, so
+  those two are gone; **Apply** stays. Tapping the dimmed strip over the status bar still does not
+  close a sheet, because Android gives that touch to the status bar.
+
+  <img src="docs/images/releases/0.23.0/devices/sheet-close-full-phone.png" alt="The Subagents sheet at full height with its Close button at the end of the title row" width="260">
+  <img src="docs/images/releases/0.23.0/devices/sheet-close-keyboard-phone.png" alt="The same sheet with the keyboard up and the Close button still in reach" width="260">
+
+## [0.22.0] - 2026-11-16
+
+![The built-in harness on a phone: the Connect card, the set-up page and the harness page, each marked Beta](docs/images/releases/0.22.0/devices/hero-built-in-harness.png)
+
+### Added
+
+- **The harness on the phone itself: no computer needed (Beta).** This is new, so the app marks it
+  **Beta** on the Connect card, the set-up page and the harness page. It was tested on emulators
+  (Android 11, 15 and a desktop image) and on one Samsung phone, and it may not work on every phone
+  yet; a harness on your computer or in Termux works as before. On a 64-bit phone with Android 8.0 or
+  newer, **This phone** now offers **Set up**: the app downloads a small Linux system with Node.js
+  and the DeepSeek Harness (about 155 MB, about 1.1 GB on the phone), checks its signature and every
+  file, unpacks it, starts it and signs in, with no Termux and no command line. A new install on such
+  a phone opens on This phone; anyone who already picked a mode keeps it, and Local network, Relay
+  and Termux are where they were. The harness page (Settings, **Harness on this phone**) has start,
+  stop and restart, versions and uptime, storage, the log, and a **Keep it running** checklist. The
+  guide is [`harness/ON-DEVICE.md`](harness/ON-DEVICE.md).
+
+  <img src="docs/images/releases/0.22.0/devices/beta-connect-card-phone.png" alt="The Connect screen on This phone, with the built-in harness card, its Beta tag and Set up" width="260">
+  <img src="docs/images/releases/0.22.0/devices/beta-setup-phone.png" alt="The set-up page with the Beta tag and the sentence saying it is new" width="260">
+  <img src="docs/images/releases/0.22.0/devices/beta-control-page-arabic-phone.png" alt="The harness page in Arabic, right to left, with the Beta tag next to the title" width="260">
+
+- **The harness comes back after an app update.** Installing an app update from inside the app
+  closes the app, and the harness with it. If the harness was running (or is set to start with the
+  app), it now starts again by itself once the update is in, without opening the app. If Android
+  does not allow that in the background, it starts the next time you open the app. A harness you
+  stopped stays stopped.
+
+- **Harness updates without an app update.** The app checks for a new harness release when it
+  opens and once a day, tells you once, and installs it when you tap Update (it asks first on a
+  metered network). **Install updates by themselves** does it on Wi-Fi while no chat is working. A
+  release that does not start is replaced by the one before it on its own, and **Go back** returns
+  to the previous release.
+
+- **Models and API keys in the app.** Settings, **Models** lists the providers the harness knows,
+  with Ready or Needs an API key. Paste a key, optionally a different address, and save; the key goes
+  to the harness and the app keeps no copy. The chat points there when a message could not reach a
+  model.
+
+- **What happens when the agent runs a command.** A phone has no sandbox for the agent's commands,
+  so the built-in harness offers **Run it** or **Ask me first**. Ask me first shows every command
+  whole before it runs (a long one opens in full), and a command too long to show (over 256 KB) is
+  not run. Each refusal says why in your language: you said no, the question was withdrawn, a helper
+  agent cannot ask, nobody was there to answer.
+
+  <img src="docs/images/on-device/approval.png" alt="A command shown in full with Don't allow and Allow once" width="200">
+
+- **Projects on the phone.** Start a session in a new empty project, a cloned Git repository
+  (public, or private with a token used once), an imported folder or a .zip. Projects show up in the
+  system Files app under **DSH Mobile**, and each one can be shared as a zip or saved to the phone.
+
+  <img src="docs/images/on-device/projects.png" alt="Projects on this phone, with a cloned repository" width="200">
+
+- **Update the app from inside the app.** The update dialog and Settings, About offer **Download
+  and install**: the APK is downloaded inside the app, checked against the release's `SHA256SUMS.txt`
+  and its signature, and handed to Android's installer. After the first time, later updates can go
+  through without a prompt. **Notify me about new app versions** is an optional daily check.
+  App updates and harness updates have their own switches and their own notification channels.
+
+### Fixed
+
+- **Every bottom sheet title in Arabic broke before its last letter** ("السجل" read "السج / ل").
+  Sheet and dialog titles now take the full width.
+- **Keeping the connection in the background could crash the app on Android 12 and newer.** The
+  keep-connected service was started the strict way on every reconnect, including ones in the
+  background where Android refuses it. It now starts the same safe way as the built-in harness's
+  service. A refusal is no longer a crash; the app asks again the next time it is on screen.
+- **Keep connected in background stopped after six hours a day on Android 15.** Its service was
+  of a kind Android 15 limits to six hours a day. It is now the same kind as the built-in harness's
+  service, which has no such limit.
+- **A tool call with a huge argument could freeze the app.** A command of a few hundred KB made
+  the chat row lay out the whole text and the app run out of memory. Rows and cards now show the
+  start of it; the call keeps every byte.
+
+- **One compaction is one row in the chat, not a stack of identical ones.** The transcript showed
+  a "Compacted: Summary" row for every event the harness writes around a compaction: one when it
+  starts, one with the summary, one when it ends, plus another for each model-free prune. Only the
+  summary row had anything to open, so a long conversation filled with look-alike rows, two thirds
+  of them empty (closes #98). Now only the summary draws, so a compaction is a single row you can
+  open to read what was kept, and starts, ends and prunes stay out of the way. A summary the
+  harness sent without any text keeps its row but no longer offers an empty expansion. The session
+  history is untouched: every event is still in the log and in Trajectory.
+
+- **Goal actions stay reachable with long text.** A long goal now scrolls inside a capped region
+  in the chat dock and the details panel, so Pause, Edit and Clear stay on screen. The Edit Goal
+  dialog keeps Cancel and OK visible above the keyboard, and every confirm dialog (including Clear
+  Goal) now keeps its buttons pinned below its scrolling text (closes #102).
+
+## [0.21.1] - 2026-11-14
+
+### Fixed
+
+- **Tool results show their text instead of a tree of nested JSON.** A tool's result used to be
+  drawn as a generic JSON tree, so reading a background job's output meant opening Output, `0`,
+  `type`, `text` and `text` again, with a Copy button on every level, before the log appeared
+  (closes #97). The text now shows directly under the tool card and Copy copies exactly that text.
+  Results wrapped in a list of typed text blocks, in an `output` or `content` envelope, or in text
+  that is itself the JSON of another block list are unwrapped, while a result with real fields of
+  its own, such as an exit code beside the output, stays readable as structured data. **Show raw
+  JSON** swaps in the original result untouched and **Copy raw JSON** copies it, so nothing is out
+  of reach. Terminal, diff, read, search and web cards already present their result, so there the
+  same text waits behind the Output row. The hold menu's "Copy output" and the red failure line
+  read results the same way.
+
+  <img src="docs/images/releases/0.21.1/tool-output-shown-as-text.png" alt="A background job's build log shown directly under the tool card, with Copy and Show raw JSON" width="260">
+  <img src="docs/images/releases/0.21.1/tool-output-raw-json-view.png" alt="The same output switched to its original JSON, with Hide raw JSON and Copy raw JSON" width="260">
+
+- **Tapping anywhere else in the chat clears a text selection.** Pressing and holding a word starts
+  a selection, but its highlight, handles and the Copy / Select all toolbar stayed on screen when
+  you tapped the next paragraph, the gap between messages or a card, and with Thinking, tool or
+  context cards open there was even more screen that could not dismiss it (closes #90). One tap
+  outside the selection now clears it, cards open or closed. The tap still does its normal job: it
+  toggles a card, presses a button, opens a link or shows a message's actions. Scrolling, dragging a
+  handle, a long press and the toolbar's Copy and Select all leave the selection alone, and with no
+  selection a tap on a reply leaves the keyboard and the draft as they were.
+
+  <img src="docs/images/releases/0.21.1/text-selection-active.png" alt="A word selected in a reply, with its handles and the Copy and Select all toolbar showing" width="260">
+  <img src="docs/images/releases/0.21.1/text-selection-cleared-by-tap.png" alt="The same chat after tapping another paragraph, with the selection and toolbar gone" width="260">
+
+- **Plugin records stay out of the chat, and the translate button names its provider properly.**
+  After translating a reasoning block, `plugin:translator/request` and `plugin:translator/result`
+  showed up as raw rows in the conversation, live and again when the session was reopened (closes
+  #96). The harness marks those records as safe to skip and the chat now honours it. The Trajectory
+  tab and the raw journal still list them, and records the harness does not mark, like every type
+  the app knows how to draw, still show. The translate button also printed an internal route name
+  such as `deepseek-account`; it now reads Translate with DeepSeek, DeepSeek API, Bing or Google,
+  whichever route the host offers, and a route the app has not met is spelled out in plain words.
+
+  <img src="docs/images/releases/0.21.1/plugin-records-hidden-from-chat.png" alt="A translated reasoning block in the chat with no plugin rows around it, and a Show original link" width="260">
+  <img src="docs/images/releases/0.21.1/translate-button-deepseek-api-label.png" alt="The translate button under a reasoning block reading Translate with DeepSeek API" width="260">
+
+## [0.21.0] - 2026-11-14
+
+![DSH Mobile 0.21.0 on a tablet, a Chromebook, a flip phone, a phone and a foldable](docs/images/releases/0.21.0/devices/hero-devices.png)
+
+### Added
+
+- **The composer lifts into a drawer for long prompts, with a full-screen editor and a tray for
+  attachments.** Once a draft wraps past one line, the message box lifts into a drawer over the chat,
+  sized to a bounded part of the room above the keyboard, and the row with attach, mention, the
+  permission chip and send stays in view however long the prompt gets. Pasting a few thousand
+  characters no longer hides send behind the keyboard (closes #87). A button on the drawer opens a
+  full-screen editor for the really long ones, with back, mention, attach, the permission shield and
+  send along the top. It edits the same draft, so nothing is copied or lost on the way in or out.
+  Attached files now sit in a tray on top of the message box, and on the editor's page too: it
+  unfolds with the first file and folds away after the last one is removed. The drawer, the editor
+  and the tray all move with short animations instead of jumping.
+
+  <img src="docs/images/releases/0.21.0/devices/composer-tray-phone.png" alt="The composer drawer with two attached files in the tray above it" width="260">
+  <img src="docs/images/releases/0.21.0/devices/fullscreen-editor-phone.png" alt="The full-screen editor with the same two files in its tray" width="260">
+
+- **A default send mode for prompts sent while a turn is running.** Settings → Chat now offers
+  **Default send mode**, Queue or Steer, so a reader who always wants one of them no longer flips
+  the toggle in the composer's `+` sheet for every message. The choice applies to a session's
+  composer until a mode is picked there, and that per-session pick survives a later change to the
+  default; holding send still chooses the mode for one message alone. Upgrades keep Queue, so
+  nothing changes until the choice is made.
+
+- **A layout for tablets and foldables.** The app was one phone screen stretched to whatever it was
+  given. It now follows Android's window size classes: a phone, a Flip's inner and cover screens and
+  any window under 600dp wide keep exactly the phone layout. From about 620dp the chat list becomes a
+  pane beside the chat, with a button in the top bar to hide it. On windows 1180dp wide and up
+  (tablets in landscape, an unfolded Fold with room) Details docks as a third pane you can close, and
+  the conversation and composer stop at a comfortable reading width and centre in their pane. A
+  landscape phone gets the list beside the chat but never three panes. The Connect, Pair and Settings
+  forms hold a readable width instead of running edge to edge.
+
+  Folds are respected. With the device half open like a book, the boundary between the panes lands
+  on the hinge, so the chat list is one half and the chat the other and nothing sits on the crease.
+  Propped half open like a laptop (a Flip, or a Fold turned sideways), the transcript sits above the
+  hinge and the composer and its controls below it, with the keyboard in the lower half. The window
+  can be resized freely: rotating, folding, unfolding and dragging the split-screen divider no longer
+  restart the activity, so the draft, the attachment tray, the open session, an open sheet and the
+  scroll position stay where they were.
+
+  <img src="docs/images/releases/0.21.0/devices/tablet-three-pane.png" alt="A tablet in landscape with the session list, the chat and Details side by side" width="360">
+  <img src="docs/images/releases/0.21.0/devices/fold-book.png" alt="A foldable half open like a book, with the list on one half and the chat on the other" width="300">
+  <img src="docs/images/releases/0.21.0/devices/flip-tabletop.png" alt="A flip phone propped half open, with the chat above the hinge and the composer below it" width="180">
+
+- **Works on Chromebooks and in desktop windows.** The app is now installable on a Chromebook (a
+  touchscreen, a camera and Wi-Fi are all optional), opens in a 900x700dp window that can be dragged
+  down to 320x360dp, and follows the window live as it is resized, maximized or snapped. With a
+  keyboard, Enter sends and Shift+Enter adds a line (Ctrl+Enter still sends; a phone's return key
+  is untouched), Esc closes a sheet, dialog or the full-screen editor, Tab and Shift+Tab move
+  through the controls with a visible focus ring, and arrow keys and Enter walk the session list.
+  Ctrl+N starts a session, Ctrl+F searches them, Ctrl+K or Ctrl+/ jumps to the message box, Ctrl+B
+  shows or hides the list and Ctrl+, opens settings; all of them are listed in the system's shortcut
+  panel (Search+/ on a Chromebook). With a mouse or trackpad, clickable things show the hand cursor,
+  icon-only buttons name themselves when pointed at, right click opens what a long press opens, and
+  the wheel scrolls the attachment strip sideways. Files and images dragged in from the Files app
+  or another window attach to the message, dropped text lands in the draft, and Ctrl+V pastes a
+  copied image or file as an attachment. See docs/ADAPTIVE.md.
+
+  <img src="docs/images/releases/0.21.0/devices/chromebook-window.png" alt="The app in a resizable Chromebook window with the list, the chat and Details" width="340">
+  <img src="docs/images/releases/0.21.0/devices/chromebook-drag-drop.png" alt="A file being dragged from the Files app onto the message box, with a drop hint showing" width="340">
+
+### Fixed
+
+- **The usage card shows real numbers on every provider.** The card in the session details said "No
+  quota data" for everything except a DeepSeek account: it asked the harness for subscription limits
+  that no harness serves, and only for five hard-coded providers, so OpenCode and the rest never got
+  an answer. It now starts with the session's own usage on any provider: the model, input and output
+  tokens, the cache hit rate and the total, as short counts such as 12.4k in the reader's own digits.
+  A signed-in DeepSeek account shows its balance whichever provider the session runs on, with bonus
+  credit on its own line, exact for values like `0E-16`, and a short "Couldn't load the balance" when
+  the lookup fails; signed out, the row is simply not there. When a provider turns a request away for
+  quota or rate limit, the card and the composer footer say so, and the line clears as soon as a
+  request goes through. The subscription-limit bars are asked for once per connection: a harness
+  without them is remembered and left alone, and the bars appear by themselves if one ever serves
+  them. The token totals that sat in the Context card moved into this one.
+
+  <img src="docs/images/releases/0.21.0/devices/usage-card-phone.png" alt="The usage card in the session details, with session tokens and a DeepSeek balance" width="260">
+
+- **Permission presets read in the app's language.** The permission sheet, the composer's permission
+  chip and the session details panel showed Read Only, Workspace Write, Full access and Auto review
+  in English whatever language the app was set to: the harness sends those four names as they are
+  written in its own preset files and leaves the translating to the client, which did not do it. The
+  four now use the app's own words in all eleven languages, and the Auto review row describes its
+  own behaviour instead of borrowing the workspace-write blurb. A deployment that renamed a shipped
+  preset, and every preset whose name or id the app does not ship, still reads the way the harness
+  labels it.
+
+- **Agent presets show their translated names again.** Harness 0.2 stopped sending the preset
+  roster's `trust` field, so every shipped preset arrived as a tier this build cannot name, and the
+  picker, the top-bar chip and the session details fell back to raw ids (`standard`, `ptc`, …) with
+  no descriptions. The four shipped presets are recognised by id again — and `ptc` beside the older
+  `code` id — while a preset marked as authored, and any id the app does not ship, keeps its own
+  name.
+
+- **No more grey pill between the permission chip and send.** Once a session had reported any
+  context usage at all, the composer drew a small empty bar there, even at 0%, and it took enough
+  room to cut the permission chip down to "Works…" on a Flip's inner screen. The bar now appears
+  only once the window is filling up enough for it to show anything, it takes only the room the chip
+  leaves (the chip keeps its whole name), and a screen reader hears what it says ("62% of context
+  used"). The Details panel still shows the exact figure and the breakdown at any usage.
+
+### Changed
+
+- **Your own actions in the chat are quiet grey lines instead of terminal rows.** Things you do that
+  are not chat messages, such as changing the permission, turning plan mode on or off, compacting
+  the conversation or running any other slash command, used to appear as terminal rows, as if the AI
+  had run them, and they folded into its process. They now show as small centred grey lines: "You
+  changed permission to Read Only", "You turned plan mode on", "You compacted the conversation",
+  "You ran /foo", or a note that it did not go through. What the AI itself does looks the same as
+  before.
+
+  <img src="docs/images/releases/0.21.0/devices/system-lines-phone.png" alt="Two permission changes shown as small grey lines in the chat" width="260">
+
+## [0.20.0] - 2026-11-09
+
+### Added
+
+- **Pull down in Sessions to reload the list.** The drawer now answers a downward pull at the top
+  of the list with a small ring that fills under your finger; past the latch it ticks, and letting
+  go re-reads the session list from the harness. While the read runs the ring becomes a spinner, and
+  when it lands the spinner is replaced by a check that pops in before the whole pill springs away.
+  A pull that fails says so in the drawer instead of leaving a banner on the chat behind it. The
+  same read is in the overflow menu and as a screen-reader action on the list, since a pull is not
+  something TalkBack can perform.
+
+### Fixed
+
+- **Sessions started or renamed on the computer now show up in the drawer without reconnecting.** A
+  session you began in the desktop app, or with `dsh` in a terminal, stayed out of the Sessions
+  drawer until the app reconnected, and a rename made there never showed at all. The app only noticed
+  a first message in the chat you had open. It now picks it up for every session, and the drawer also
+  checks again when you open it, when you come back to the app, and every so often while it stays
+  open. Those checks are spaced out and quiet, so they do not add load on the harness or show an
+  error banner if one fails.
+
+- **Tapping beside a dialog now closes it.** The scrim around every dialog in the app ignored taps:
+  the windows are deliberately laid out edge to edge, and the platform only reports a tap as
+  "outside" when it lands beyond the window, which it never could. The new-session picker was the
+  one people noticed. The area around the plate dismisses again, and a tap on the plate itself still
+  does not.
+
+- **The permission presets are no longer touching each other.** The three cards in the permission
+  sheet were drawn at zero offset, so their rounded corners collided and the selected card's accent
+  border ran into its neighbours. Each preset now has a gap of its own.
+
+### Changed
+
+- **The `+` sheet splits commands and skills into two catalogs.** A session can publish dozens of
+  commands and a machine can carry dozens of skills, and the sheet used to put both behind one
+  endless scroll with the search field inside it — so the field scrolled away exactly when the
+  catalog got big enough to need it. Commands and Skills are now tabs with live counts, the tabs and
+  the search stay pinned while only the list scrolls, and the attach actions and send-mode choice
+  moved to a footer bar so they no longer push the catalog off the bottom.
+
+## [0.19.2] - 2026-11-08
+
+### Added
+
+- **Groundwork for an iOS app.** The `core` module is now Kotlin Multiplatform: the wire
+  protocol, session logic and Markdown sanitizer that never needed the JVM build from
+  `commonMain` for iOS device and simulator targets too, and CI compiles them on every
+  push so shared code cannot quietly grow a JVM-only dependency. Nothing changed for the
+  Android app — same classes, same packages. There is no iOS app yet; `docs/IOS.md` is
+  the plan.
+
+## [0.19.1] - 2026-11-07
+
+This update fixes full-screen pages that slipped under the gesture bar, brings back the sessions drawer
+and drag to reorder, and makes a README in Preview look the way it does on GitHub. Haptics now play
+through the phone's vibration motor and have a place in Appearance to try them.
+
+### Added
+
+- **Markdown files look the way they do on GitHub.** A README with `<p align="center">`, `<img>`,
+  `<h1>` and `<a>` used to show raw tags in Preview. Rendered mode now draws the page with its HTML,
+  tables, task lists, strikethrough, links and headings, in your theme, light or dark. Pictures next
+  to the file load from the workspace. Source, find in file and Full preview all still work.
+
+  | Before | After |
+  |:--:|:--:|
+  | <img src="docs/images/releases/0.19.1/readme-html-before.png" width="220" alt="A README in Preview before this update, with raw HTML tags showing"> | <img src="docs/images/releases/0.19.1/readme-html-after.png" width="220" alt="The same README after this update, drawn like it is on GitHub"> |
+
+- **Pictures from the web stay off until you ask.** Opening a README should not tell another server
+  that you did, so badges and other web pictures show their alt text as a small pill. A "Show pictures
+  from the web" switch above the page turns them on for that file only.
+- **Links in a Markdown file go where you expect.** A link to another file in the workspace opens it
+  in Preview, a `#heading` link scrolls the page, and a link to a web page asks "Open this link?"
+  before it leaves the app.
+- **Haptics are played through the phone's vibration motor.** Until now every buzz was a request for
+  one of Android's touch effects, which many phones, HyperOS among them, play faintly or skip. The
+  app now plays its own effects, picked for what each phone's motor can do, and a phone with no
+  vibration motor stays quiet. They should be easier to feel on phones that did nothing before. This
+  is checked on an emulator, where the vibration log shows what the app plays. How it feels in the
+  hand has not been confirmed on a real phone yet.
+- **Haptic strength, and a place to try it.** Appearance now has Light, Normal and Strong under the
+  haptics switch, a "Try it" row (Tap, Switch, Confirm, Reject, Alert, Hold) and a small wheel to feel
+  the ticks. If the phone's own Touch feedback is off, the page says so and opens the sound settings.
+
+  <img src="docs/images/releases/0.19.1/haptics-settings.png" width="220" alt="Appearance with the haptic strength choice and the Try it row">
+
+- **Ticks for movement, like a picker wheel.** One tick per step, lighter the faster you go and
+  firmer where you stop. You get them when you drag a session or a project, move through the accent
+  color's hue strip and color area, slide across the text size or another segmented control, pinch a
+  picture back to fit or out to its largest zoom, scroll a PDF through its pages, or seek in audio and
+  video.
+
+### Changed
+
+- Dragging a session now starts with a short lift and lands with a firm click. Rows you cross in
+  between tick lightly.
+- A hint like `Moving within <project>` replaces the filter chips while you drag a session, instead of
+  floating over the first row.
+- Chat replies that carry a little HTML, such as `<b>`, `<br>`, `<kbd>`, `<a href>`, `<details>` or a
+  comment, now show bold text, line breaks, code and links instead of the tags.
+- The app now declares the `VIBRATE` permission. It is a normal permission, so Android grants it at
+  install with no prompt.
+- Reset appearance also puts the haptic strength back to Normal.
+
+### Fixed
+
+- **Full-screen pages no longer slip under the gesture bar.** On a phone with gesture navigation, the
+  Automations "New automation" button and the Terminal key row (Tab, Esc, the arrows, Ctrl C) were cut
+  off at the bottom of the screen. With three-button navigation they were off screen. Every
+  full-screen page now goes through one shared window that covers the whole display and leaves room
+  for the status bar, the navigation bar, the camera cutout and the keyboard. That covers Automations,
+  Plugins, the Workspace (Files, Preview, Terminal), Full preview and the image viewer. On Android 10
+  to 14 these pages also stopped a little short of the screen edges, and that is fixed too. A unit
+  test now fails the build if anything opens a dialog window by hand.
+
+  | Automations before | Automations after | Terminal before | Terminal after |
+  |:--:|:--:|:--:|:--:|
+  | <img src="docs/images/releases/0.19.1/automations-footer-before.png" width="160" alt="The New automation button cut off under the gesture bar"> | <img src="docs/images/releases/0.19.1/automations-footer-after.png" width="160" alt="The New automation button fully on screen"> | <img src="docs/images/releases/0.19.1/terminal-keys-before.png" width="160" alt="The terminal key row cut off at the bottom of the screen"> | <img src="docs/images/releases/0.19.1/terminal-keys-after.png" width="160" alt="The terminal key row fully on screen"> |
+
+- **The sessions drawer is no longer blank (#70).** In 0.19.0 the row of filter chips grew to fill the
+  whole drawer, which left no room for the session list or the "Start a task" bar. The count said
+  "All 3" over an empty panel, and search showed nothing for the same reason. The chips now take only
+  their own height. Thanks to thanatosolo for reporting it.
+- **Reordering works again.** A row dragged next to its only neighbour never swapped with it, and in a
+  longer list it could not reach the first or last place. Dragging a whole project in Group by project
+  did nothing at all. Both move now, and the new order is saved.
+
+  <img src="docs/images/releases/0.19.1/drawer-drag-hint.png" width="220" alt="Dragging a session in the drawer, with the Moving within hint above the list">
+
+- **Steer is always there, and never fails silently.** In the + sheet, Steer could not be picked
+  while the agent was idle, and it drew as a small tag next to the full Queue pill. It is now the
+  same full pill and can always be picked. While nothing runs, a caption says "Steering needs a
+  running turn", and pressing send in that state goes out as an ordinary queued prompt instead of a
+  refusal. The queued prompt dock offers Steer only during a turn, and the subagent sheet follows the
+  same rule.
+- The empty Automations page no longer sets a whole sentence as a three-line headline. It says "No
+  tasks yet", with the rest underneath in smaller type.
+
+### Removed
+
+- Copy link is gone from Session details. Use Export to save the session file.
+
+## [0.19.0] - 2026-11-07
+
+DSH Mobile gets a new look, a theme you can tune, a file viewer that opens far more kinds of files,
+and a sessions list you can reorder and group by project. Every sentence in the app was also
+rewritten in all 11 languages so it reads the way a person would say it.
+
+### Added
+
+- **A design of its own: "Ink".** A near-black canvas with one accent, a warm paper light scheme,
+  bundled Geist and Geist Mono type, and rounder, calmer shapes. Every screen uses it, in light and
+  dark, in all 11 languages. The app opens on a branded splash that fades into the first screen, and
+  the system splash matches it.
+- **A theme you can tune.** Settings → Appearance has Light, Dark or System; seven accent presets
+  (Ink blue, Violet, Teal, Green, Amber, Rose, Mono) and a **Custom** colour; **True black** for OLED
+  screens; an app text size (Compact, Default, Large, Larger); and a haptic feedback switch. Changes
+  apply at once, and "Reset appearance" goes back to the Ink defaults.
+- **Any colour can be the accent.** The Custom swatch opens a picker with a hue strip, a saturation
+  and brightness area, a hex field (`#RRGGBB` or `RRGGBB`) and quick picks. It previews the accent in
+  the dark and light schemes side by side before anything is saved. The app adjusts the lightness
+  behind the scenes so text on the accent, and the accent itself, stay readable on both canvases.
+- **Haptics and motion that match.** Presses tick, switches flip, confirmations and rejections have
+  their own feel, and a hold is felt before its menu opens. All of it follows the haptic switch.
+  Screens, sheets, buttons and rows move on shared curves, and the app respects the system "Remove
+  animations" setting.
+- **New screens from the design.** A full-screen Connecting screen with named stages, cancel and
+  retry; a Connection lost screen with the attempt count; a searchable workspace with a Files,
+  Preview and Terminal top bar; a background jobs sheet with a live timer; and automations, plugins,
+  archive and the model, permission, preset, subagent, history and command sheets rebuilt in the
+  new look.
+- **The pairing scanner is a camera screen.** "Scan QR code" opens a full-screen viewfinder with a
+  flashlight toggle and **Choose a photo**, which reads the code from a screenshot or a picture of
+  the laptop screen. When the camera cannot be used, the sheet says why (permission refused, blocked
+  in Settings, no camera, camera busy) and offers the one action that fixes it. Typing the
+  eight-digit code still works.
+- **Drag sessions into the order you want.** In Manual order, every session you can move has a grip
+  at the end of its row. Drag it: the row lifts, the others slide aside, the list scrolls near the
+  edges, and you feel a tick on pick-up, on each place you cross and on drop. A session can only
+  move within its own project, so rows from other projects dim while you drag. The move is sent to
+  the harness and rolls back with a message if the harness refuses it. Pinned rows have no grip,
+  subagents travel with their parent, and TalkBack gets **Move up** and **Move down**.
+- **Group by project.** The sort menu now offers Manual order, Sort by last update and **Group by
+  project**. Each project sits under a header with a session count that you can fold shut, and
+  sessions in no project go under **Other**. Projects and the sessions inside them can be dragged
+  the same way. Folded groups and your order are remembered per harness.
+- **Projects preview their newest five sessions.** The rest sit behind **Show all N**, and **Show
+  less** puts them away. A project that holds the session you are reading always keeps it visible.
+- **Follow streaming replies is a setting.** On by default: the transcript follows the newest row
+  while a reply is written, stops when you scroll away, and resumes when you return to the bottom.
+  Switched off, new rows land below the viewport and the jump pill counts them. Settings → Chat.
+- **Preview is a full file viewer.** The header shows the file name, folder, size and type. **Full
+  preview** opens the file on its own screen. Text gets line numbers, wrapping and **find in file**
+  with a match count and highlighting. Pictures pinch, pan and double-tap to zoom. PDFs scroll page
+  by page with zoom. Long text files load more as you reach the end.
+- **Save a copy of any file to the phone.** It goes through the system file picker, and a file too
+  big to preview can still be saved.
+- **Many more kinds of file open in Preview.** CSV and TSV as a table. JSON, JSON Lines and GeoJSON
+  pretty-printed or as a collapsible tree, with the spot of any error. Jupyter notebooks with their
+  outputs. Diffs and patches. SVG, HTML and Markdown with a Rendered / Source toggle. More picture
+  formats (BMP, ICO, animated GIF and WebP, plus HEIC and AVIF where the phone can decode them).
+  Video and audio with play, pause and a seek bar. The contents of zip-based files (zip, jar, apk,
+  docx and more), font specimens, and a hex dump for any other binary file. A file with no extension
+  is recognised by its first bytes. YAML, TOML, INI, Dockerfile, Makefile, SQL, XML, HTML and shell
+  files get syntax colour.
+- **Clearer loading and error states in Preview.** A file shows a skeleton while it loads. A failure
+  says what the harness answered and offers Retry, and a file that is too big offers Save a copy.
+  Each open file remembers its scroll position and view when you switch tabs.
+- **`mock-harness --viewer-fixtures`** serves sample files for trying the viewer by hand.
+
+### Changed
+
+- **One search field everywhere.** The chat list, the model, history and command pickers, the
+  reference picker, Plugins, Automations, Archived sessions, the plugin list in Settings and the
+  workspace file explorer now share one search field: a hairline that turns accent on focus, a
+  search glyph, and a clear button that appears with the first character and keeps the keyboard up.
+  The Search key closes the keyboard. In the file explorer, opening search raises the keyboard, Back
+  closes it and forgets the query, and the filter also applies to the "Changed this session" card.
+- **The words in the app read like a person wrote them.** Every on-screen sentence was rewritten in
+  all 11 languages: plain wording, no error codes or developer terms, and no em dashes. A group of
+  sessions in the chat list is now called a **project**, while the Files, Preview and Terminal panel
+  keeps the name Workspace. "Refuse" is now "Don't allow", plugin states read Loaded and Not loaded,
+  and speed figures are left out until there is something to show instead of a dash.
+- **The light theme is warm paper, not white.** Status colours were re-checked so they stay readable
+  at small sizes, and the window, splash, status bar and launch icon follow the scheme instead of
+  the device's.
+- **Controls follow one shape and size system.** Buttons are 44dp, icon buttons keep a 48dp target,
+  filter chips and inputs share the same corner and height, and type moved to one scale, with Geist
+  for Latin text and the system font carrying the other languages. Inputs everywhere (rename, new
+  project, queue and goal edits, feedback, question answers) are now the same plate as the search
+  and connect fields.
+- **The top bars have more room.** The model selector in the chat header shows the whole model name
+  again, with the status pill moved to the session title row. The model chip, tabs, preset chip and
+  subagent tag size themselves, and the tabs scroll inside their own box so the workspace button
+  is never squeezed out at large text sizes. The sessions list header uses one family of icon
+  buttons, and its sort menu checks the order in use.
+- **The Preview toolbar fits a narrow phone.** Refresh, copy path and close sit behind an overflow
+  menu, and a text file over the preview limit shows its first part with a note instead of failing.
+- **The changed-files card starts folded.** It shows only the count, and a tap opens the list. The
+  fold is remembered per turn.
+- **A turn's steps fold into one row under its prompt.** Reasoning and tool groups sit behind a
+  single "Process" row with the step count, and tapping it opens them as before. A turn that has not
+  answered yet, and the turn running now, stay expanded.
+- **A pairing QR that names more than one address is tried in order.** A relay with both Ethernet
+  and Wi-Fi lists every address it can be reached at, and the app now moves on to the next one when
+  a failure says nothing about the code. A refused code, a lockout or a key mismatch is not retried
+  elsewhere.
+- **"Forget remembered harnesses" and "Forget which session to open" ask first.** The first removes
+  every saved harness and its relay pairing, so the dialog says how many harnesses that is.
+- **Sheets slide away before acting on a pick.** The permission picker used to vanish mid-animation
+  while the next dialog opened over it. It now hides first, and a second tap during the slide is
+  ignored.
+
+### Removed
+
+- **"Open on host" is gone from Preview.**
+
+### Fixed
+
+- **The "Needs you" card no longer approves a command you cannot read.** It shows up to four lines
+  of the command and offers Review instead of a one-tap Approve when the command is cut off. A
+  refused or unsent approval is now reported.
+- **A long approval can no longer push Allow and Reject off the screen.** The command scrolls inside
+  a capped area.
+- **The Archived filter offers Restore and says the right thing.** An empty archive says "Nothing
+  archived yet", and a failed restore says so.
+- **The model chip no longer shimmers forever** when no session is open.
+- **Buttons in Session Details now answer you.** Rename, Fork, Archive, Stop job, queue removal, the
+  goal controls, the plan switch and Export reported failures on a banner hidden behind the open
+  panel, and most said nothing on success. Failures and successes now show in the panel in plain
+  words. Fork offers to open the copy, the plan switch moves at once and goes back with a message if
+  refused, and a failed save no longer leaves an empty file. Pause, Edit and Clear for a goal sit
+  right under the goal.
+- **Subagent rows in Session Details open the subagent.** Ones with no transcript on the phone are
+  no longer tappable.
+- **Cancel on the Connecting screen really cancels.** A late result is dropped instead of connecting
+  an app you backed out of.
+- **Coming back to the Chat tab keeps your place.** An old send is not replayed.
+- **Sheets rise above the keyboard.** This covers the sign-in token field, the subagent follow-up
+  box, the plugin filter and the command search.
+- **The keyboard stays up after you send.**
+- **Picking a command or skill from the + sheet keeps what you typed.** "Chat about it" on a plan no
+  longer clears the composer either.
+- **The feedback dialog can always be closed, and speaks plainly.**
+- **A thinking panel you opened stays open when the reply finishes.** So does the copy, branch and
+  rate row.
+- **Tapping the model you already use no longer resets its reasoning effort.** The picker shows a
+  spinner while a switch is on its way and says so when the harness refuses.
+- **A model picked in the app shows up in the app.** DeepSeek Harness 0.2.2 changed how live state
+  reaches the phone, so a model change on the harness never reached the model chip. The app now
+  reads both formats, which also restores live updates for permissions, todos, goal, plan, queue,
+  subagents, preset and question state.
+- **The permission chip no longer freezes after you change the permission.** Picking the preset
+  already in force just closes the sheet, and a switch ends when it fails, when the harness reports
+  a new value, after four seconds with a short "the harness didn't confirm" notice, or when you
+  leave the session.
+- **Files open from the workspace root again.**
+- **Automations can be saved and deleted again on DeepSeek Harness 0.2.2.** Tasks the agent creates
+  for a session are listed under that session, recurring-rule tasks show their rule, and opening
+  "Change timing" on one no longer crashes the app. Saving and deleting automations now needs a
+  0.2.2 harness.
+- **A question survives an option the app does not know.** One unknown kind of question used to
+  hide the card and leave the turn blocked until it timed out.
+- **Images send again on a current harness.**
+- **Agent chats open again on DeepSeek Harness 0.2.2.** A continuable agent keeps its composer and
+  Stop, and a one-shot agent opens read-only.
+- **Every question in a session notifies again.** Answering one used to silence the next question
+  in the same session. (#67)
+- **Nothing hides behind the system bars any more.** The workspace panel (including the terminal
+  key row), automations, plugins and the image viewer draw edge to edge, and dialogs keep their
+  OK and Cancel buttons on screen when the content is long or the keyboard is up.
+- **Thai and other stacked scripts no longer lose the tops of their letters.**
+- **The commands sheet scrolls as one surface.** Command rows lead with the real `/name`.
+- **The composer keeps its text visible with attachments.**
+- **A long reply no longer drags the page while you read it.** The transcript holds still while
+  following is off and catches up in one step when you return to the bottom.
+- **The scanner copes with turning the phone and with a refused camera.** The viewfinder is sized
+  from the space left, the sheet survives rotation, and a refusal is named on screen instead of
+  looking like a dead button.
+- **Several layout problems were fixed.** The Sessions filter row scrolls (its Archived chip used to
+  be clipped), file preview wraps long code lines, the workspace tree indents one step per depth,
+  and bottom bars and composers sit above the navigation inset.
+- **Read cards line up.** A line number stays beside its own line when long lines wrap.
+- **Small controls have full-size touch targets.** The remove mark on an attachment, the + and @
+  buttons beside the composer and the menu on a queued message are 48dp to hit.
+- **Tool cards speak your language.** "killed by", "exit", file, line and result counts and similar
+  labels were English everywhere, and they use proper plural forms now.
+- **Small grey text is readable in the light theme.**
+- **Answers you type into a question are no longer kept forever.**
+- **The job output sheet lets you read.** A log that is streaming only follows while you are at the
+  bottom, and **Jump to latest** appears when you scroll up.
 
 ## [0.18.0] - 2026-10-21
 
@@ -1873,3 +2583,4 @@ Initial release.
 - Localization: en, zh-Hans, hi, es, fr, ar, bn, pt, ru, ur, th (RTL aware).
 - Harness-side LAN companion (`harness/`) and developer tooling
   (`mock-harness/`, `tools/capture/`).
+

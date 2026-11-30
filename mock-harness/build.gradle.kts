@@ -1,6 +1,12 @@
 plugins {
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.kotlin.serialization)
+    // For `installDist`: the iOS simulator job starts the mock harness as its own process.
+    application
+}
+
+application {
+    mainClass.set("com.labteto.dshmobile.mockharness.MainKt")
 }
 
 java {
@@ -24,4 +30,10 @@ dependencies {
     implementation(libs.ktor.server.websockets)
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
+}
+
+tasks.withType<Test>().configureEach {
+    // MockHarnessTest sends a mismatched Host header, which java.net.http refuses unless this is set before the first
+    // HttpClient of the JVM is built. Set here, it does not depend on which test class happens to run first.
+    systemProperty("jdk.httpclient.allowRestrictedHeaders", "host")
 }
